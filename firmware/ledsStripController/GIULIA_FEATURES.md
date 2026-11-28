@@ -79,6 +79,31 @@ Critical warnings are also shown with the dashboard menu hidden. The chime is re
 - `ECM Watch` sends `22 1003` / `22 1935` at most once per second and `19 01` every 10 s to the engine ECU with tester address F1, also with the menu hidden. It pauses during Read Faults, Clear Faults and while ELM327 is active. Turn it off while using an external diagnostic tool. ECU support for `19 01` is unverified.
 - The DID 1C16 drop watch is compiled out (`GW_CAC_VERIFIED=0`).
 
+## Refresh rate and 24 character line (not tested in the car)
+
+Three constants in `globalVariables.h` set how fast the line is refreshed:
+
+| Constant | Before | Now |
+|---|---|---|
+| `TIMING__C1____DASHBOARD_PAGE_PERIOD_MS` | 500 | 250 |
+| `TIMING__C1____SERIAL_TIMEOUT_REPLY_MS` (C2 and BH reply within this time minus 50) | 250 | 120 |
+| `TIMING__BH____DASHBOARD_FRAME_PAUSE_MS` (pause between the frames 0x090 of one line) | 50 | 20 |
+
+The serial timing is shared, so C1, C2 and BH must be built from the same source. The BH pause can be set with `-DTIMING__BH____DASHBOARD_FRAME_PAUSE_MS=30`.
+
+C1 asks all requested values of a page inside one period: the next request is sent when the reply to the previous one arrives, and the line is sent once, when the last reply has arrived. A page with four requested values sends 16 requests per second. The ECM watch waits while the page is asking.
+
+With `-DLARGE_DISPLAY` (24 characters, all three boards) petrol gets four more pages, shown first:
+
+| Page | Screen | Values |
+|---|---|---|
+| 74 | `O84 W89 G71 U86 I27` | oil, coolant, gearbox, UniAir oil, intercooler air |
+| 75 | `G4 T250 B1.8 M1.75 I45` | gear, torque, boost, manifold, intercooler air |
+| 76 | `P2.2 O86 W89 14.2V` | oil pressure, oil, coolant, battery voltage |
+| 77 | `E585 C490 O86 W89` | exhaust gas, catalyst, oil, coolant |
+
+Whether the instrument cluster accepts frames 20 ms apart and shows 24 characters has not been checked in the car.
+
 ## Fixes
 
 - UDS values below zero are decoded as signed, they used to wrap.
@@ -99,6 +124,7 @@ Slot 33 stays DNA Memory. New: slot 34 warnings, 35 and 36 pages bound to drive 
 cd firmware/ledsStripController
 hosttest/run.sh Core
 HOSTFLAGS=-DGW_CAC_VERIFIED=1 hosttest/run.sh Core
+HOSTFLAGS=-DLARGE_DISPLAY hosttest/run.sh Core
 ```
 
 The script needs zsh and clang with AddressSanitizer.

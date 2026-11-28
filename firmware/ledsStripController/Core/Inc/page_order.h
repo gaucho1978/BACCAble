@@ -4,10 +4,9 @@
 #define INC_PAGE_ORDER_H_
 	#include "uds_parameters.h"
 
-	#define PAGE_VALUES_MAX 3
 	#define PAGE_MENU_SAVE 0xFF
 
-	uint8_t pageValueCount(const uds_params_couple_element *p);		//1, 2 or 3
+	uint8_t pageValueCount(const uds_params_couple_element *p);		//1 to PAGE_VALUES_MAX
 	//order gets the page numbers: three values first, then two, then one; table order inside each group.
 	//Returns how many combined pages (two or three values) come first. Page numbers themselves do not change.
 	uint8_t pageOrderBuild(const uds_params_couple_element *table, uint8_t total, uint8_t *order);

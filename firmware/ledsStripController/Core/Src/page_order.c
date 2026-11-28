@@ -2,7 +2,7 @@
 #include "page_order.h"
 
 uint8_t pageValueCount(const uds_params_couple_element *p){
-	if(p->values==3) return 3;
+	if(p->values>=3 && p->values<=PAGE_VALUES_MAX) return p->values;
 	return (p->udsParamId[0]!=p->udsParamId[1]) ? 2 : 1;
 }
 

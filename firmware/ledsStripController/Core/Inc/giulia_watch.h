@@ -11,7 +11,7 @@
 
 	#define GW_SLOT_MS			1000	//one background request per second at most
 	#define GW_DTC_PERIOD_MS	10000	//19 01 every 10 s
-	#define GW_GUARD_MS			120		//distance kept from the request of the page on screen
+	#define GW_GUARD_MS			80		//distance kept from the request of the page on screen
 	#define GW_STALE_MS			15000	//a value older than this is not judged
 
 	#define GW_COOLANT_HOT_ON	108

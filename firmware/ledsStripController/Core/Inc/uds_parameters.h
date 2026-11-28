@@ -15,10 +15,19 @@
 						   (((uint32_t)(x) >> 8)  & 0x0000FF00) | \
 						   (((uint32_t)(x) << 8)  & 0x00FF0000) | \
 						   (((uint32_t)(x) << 24) & 0xFF000000)
+	#ifdef LARGE_DISPLAY	//24 characters: pages of four and five values
+		#define PAGE_VALUES_MAX 5
+		#define UDS_PAGE_NAME_LEN 36
+		#define COMBINED_PAGE_LABELS 11
+	#else
+		#define PAGE_VALUES_MAX 3
+		#define UDS_PAGE_NAME_LEN (DASHBOARD_MESSAGE_MAX_LENGTH +5)
+		#define COMBINED_PAGE_LABELS 7
+	#endif
 	typedef struct{
-		char		name[DASHBOARD_MESSAGE_MAX_LENGTH +5];
-		uint8_t 	udsParamId[3];
-		uint8_t		values;			//3 for a three value page, 0 otherwise (then one or two, see pageValueCount)
+		char		name[UDS_PAGE_NAME_LEN];
+		uint8_t 	udsParamId[PAGE_VALUES_MAX];
+		uint8_t		values;			//3, 4 or 5 for a page of that many values, 0 otherwise (then one or two, see pageValueCount)
 	} uds_params_couple_element;
 
 	typedef struct{
@@ -46,7 +55,7 @@
 	#define OBD_PAGES_LAST 64
 	void shownParamsUpgrade(uint8_t *shown, uint16_t mark, uint8_t isDiesel);
 	#define SETTINGS_SLOTS 39
-	extern const char * const threeValuePageLabels[7];
+	extern const char * const threeValuePageLabels[COMBINED_PAGE_LABELS];
 	uint8_t mergeMainMenuSlots(uint16_t *slots, uint16_t dnaND, uint16_t dnaAR, uint8_t autoScroll, uint8_t cold);	//1: something changed
 	#define UDS_REPLY_OBD 0x02 //OBD mode 01 request (02 01 PID), reply is 41 PID data: data start at byte 3
 	#define UDS_PAGES_MAX 80 //pages per fuel type, was 60. One visibility bit per page: must stay <= 240
@@ -57,8 +66,8 @@
 	float warmupTimerMinutes(void); //warm-up timer
 	uint8_t udsDecodeReply(const uds_param_single_element *p, const uint8_t *rx, uint8_t dlc, float *out); //signed UDS decoding
 
-	extern float dashboardParamCouple[3];
-	extern float dashboardParamMaxHold[3];
+	extern float dashboardParamCouple[PAGE_VALUES_MAX];
+	extern float dashboardParamMaxHold[PAGE_VALUES_MAX];
 	extern uint8_t shownParamsArray[240];
 	_Static_assert(UDS_PAGES_MAX<=240 && UDS_SINGLE_PARAMS_MAX<=255, "table sizes"); //table size check
 	extern uint8_t params_setup_dashboardPageIndex;

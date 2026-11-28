@@ -106,14 +106,12 @@ void processingExtendedMessage(){
 				float tmpVal2; //decoding moved to udsDecodeReply (signed values, DID check)
 				if (udsDecodeReply(&single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]], rx_msg_data, rx_msg_header.DLC, &tmpVal2)){
 
-					udsReplyReceived();
-
 					if(uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]==92){ //fuel flow kept for L/100 km
 						fuelFlowLh=(fuelFlowLh!=fuelFlowLh || currentTime-fuelFlowTime>3000) ? tmpVal2 : fuelFlowLh+0.5f*(tmpVal2-fuelFlowLh);
 						fuelFlowTime=currentTime;
 					}
 					dashboardParamCouple[currentParamElementSelection]=applyHold(currentParamElementSelection,tmpVal2); //max or min hold
-					sendDashboardPageToSlaveBaccable();//send parameters to BH
+					udsReplyReceived(); //asks the next value of the page, or sends the line to BH
 				}
 			}
 		}

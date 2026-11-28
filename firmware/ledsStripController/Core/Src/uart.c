@@ -844,10 +844,10 @@ void processUART(void) {
 		}
 	#endif
 
-    //if we are C1 baccable, we can send a message each 250msec
+    //if we are C1 baccable, we can send a message each TIMING__C1____SERIAL_TIMEOUT_REPLY_MS
 	#if defined(C1baccable)
 
-    	if(currentTime-last_sent_serial_msg_time>TIMING__C1____SERIAL_TIMEOUT_REPLY_MS){ //each 250msec send a message (so that we left the time to receiver to reply)
+    	if(currentTime-last_sent_serial_msg_time>TIMING__C1____SERIAL_TIMEOUT_REPLY_MS){ //one message per period (so that we left the time to receiver to reply)
 			last_sent_serial_msg_time=currentTime;
 			if( __HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC) ){ //&& (huart2.State == HAL_UART_STATE_READY)
 				uint8_t msgDestination=tx_queue->tx_buffer[tx_queue->head][0]; //read before the message leaves the queue //uart tx storm fix 11/10/2026

@@ -27,8 +27,15 @@
 	void sendParamsSetupDashboardPageToSlaveBaccable(void);
 	void sendDashboardPageToSlaveBaccable(void);
 	float getNativeParam(uint8_t paramId);
-	void buildLineWithFormat(const char* template, float values[3], const uint8_t paramId[3], char* result);
+	void buildLineWithFormat(const char* template, float values[PAGE_VALUES_MAX], const uint8_t paramId[PAGE_VALUES_MAX], char* result);
 	uint8_t removePatterns(char *str);
+	uint8_t udsPageBusy(void);
+	//with 24 characters the senders that fill only the first 18 would leave the end of the previous line
+	#if DASHBOARD_MESSAGE_MAX_LENGTH>18
+		#define UART_TX_CLEAR_TAIL() memset(&uartTxMsg[19],' ',DASHBOARD_MESSAGE_MAX_LENGTH-18)
+	#else
+		#define UART_TX_CLEAR_TAIL()
+	#endif
 	uint32_t getFreeRAM(void);
 	void clearDashboardBaccableMenu(void);
 	float scaleVolume(uint8_t vol);

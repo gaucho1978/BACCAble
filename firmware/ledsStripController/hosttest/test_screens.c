@@ -10,7 +10,7 @@ void floatToStr(char* str, float num, uint8_t precision, uint8_t maxLen);
 #include "extracted.inc"
 static int fails=0;
 static void pg(int page,const uint8_t*rx0,const uint8_t*rx1,float n0,float n1,const char*expect){
-	float v[3]={NAN,NAN,NAN}; char s[64]; memset(s,0,sizeof s);
+	float v[PAGE_VALUES_MAX]={NAN,NAN,NAN}; char s[64]; memset(s,0,sizeof s);
 	const uint8_t*id=uds_params_array[0][page].udsParamId;
 	if(rx0) udsDecodeReply(&single_uds_params_array[id[0]],rx0,8,&v[0]); else v[0]=n0;
 	if(rx1) udsDecodeReply(&single_uds_params_array[id[1]],rx1,8,&v[1]); else v[1]=n1;
@@ -74,7 +74,7 @@ int main(void){
 	pg(27,B(5,0x62,0x20,0x06,0x01,0x2C,0,0),0,0,0,"OVER RPM: 3  sec");
 	{ int ok=single_uds_params_array[38].replyId==0x18DAF110; if(!ok) fails++; printf("%s record 38 replyId\n",ok?"ok  ":"FAIL"); }
 	{ int bad=0; for(int f=0;f<2;f++){ int tot=f?total_pages_in_dashboard_menu_diesel:total_pages_in_dashboard_menu_gasoline; if(tot>UDS_PAGES_MAX) bad++;
-		for(int pgn=0;pgn<tot;pgn++){ const uds_params_couple_element*e=&uds_params_array[f][pgn]; if(!e->name[0] || strlen(e->name)>22) bad++;
+		for(int pgn=0;pgn<tot;pgn++){ const uds_params_couple_element*e=&uds_params_array[f][pgn]; if(!e->name[0] || strlen(e->name)>UDS_PAGE_NAME_LEN-1) bad++;
 			for(int k=0;k<2;k++){ if(e->udsParamId[k]>=UDS_SINGLE_PARAMS_MAX || single_uds_params_array[e->udsParamId[k]].reqId==0) bad++; } } }
 	  if(bad) fails++; printf("%s tables: every page has a name <=22 and filled records (bad=%d)\n",bad?"FAIL":"ok  ",bad); }
 	{ //warm-up timer: 10 ms frames, simulated clock
@@ -205,17 +205,31 @@ int main(void){
 	{ //three value pages: normal and extreme values, 18 chars at most
 	  struct { int page; float a,b,c; } tv[]={ {67,84,86,89},{67,-20,-20,-20},{67,130,135,118},{68,86,89,71},{68,-25,-30,-22},{69,0.30f,1.02f,27},{69,2.59f,2.61f,102},
 	    {70,2.2f,86,89},{70,6.5f,-20,105},{71,13.9f,-2,85},{71,14.7f,-120,100},{72,4,250,1.80f},{72,7,-35,1.02f},{73,585,490,27},{73,1015,865,-20} };
-	  for(unsigned k=0;k<sizeof tv/sizeof tv[0];k++){ float v[3]={tv[k].a,tv[k].b,tv[k].c}; char o[64]; memset(o,0,sizeof o);
+	  for(unsigned k=0;k<sizeof tv/sizeof tv[0];k++){ float v[PAGE_VALUES_MAX]={tv[k].a,tv[k].b,tv[k].c}; char o[64]; memset(o,0,sizeof o);
 	    const uds_params_couple_element*e=&uds_params_array[0][tv[k].page];
 	    buildLineWithFormat(e->name,v,e->udsParamId,o);
 	    int ok=strlen(e->name)<=22 && strlen(o)<=18 && pageValueCount(e)==3; if(!ok) fails++; printf("%s three %d [%s] %d\n",ok?"ok  ":"FAIL",tv[k].page,o,(int)strlen(o)); } }
-	{ float v[3]={14.7f,-120,100}; char o[64]; memset(o,0,sizeof o); buildLineWithFormat(uds_params_array[0][71].name,v,uds_params_array[0][71].udsParamId,o);
+	#ifdef LARGE_DISPLAY
+	{ //pages of four and five values: normal and extreme values, 24 chars at most
+	  struct { int page,n; float v[5]; } tv[]={ {74,5,{84,89,71,86,27}},{74,5,{120,120,120,120,100}},{74,5,{-20,-25,-30,-20,-20}},
+	    {75,5,{4,250,1.80f,1.75f,45}},{75,5,{7,-35,1.02f,0.30f,100}},{75,5,{9,400,2.61f,2.59f,-20}},
+	    {76,4,{2.2f,86,89,14.2f}},{76,4,{6.5f,120,120,14.7f}},{76,4,{0.0f,-20,-20,9.5f}},
+	    {77,4,{585,490,86,89}},{77,4,{1015,1000,120,120}},{77,4,{-20,-20,-20,-20}} };
+	  for(unsigned k=0;k<sizeof tv/sizeof tv[0];k++){ char o[64]; memset(o,0,sizeof o);
+	    const uds_params_couple_element*e=&uds_params_array[0][tv[k].page];
+	    buildLineWithFormat(e->name,tv[k].v,e->udsParamId,o);
+	    int ok=strlen(e->name)<UDS_PAGE_NAME_LEN && strlen(o)<=24 && pageValueCount(e)==tv[k].n; if(!ok) fails++; printf("%s wide %d [%s] %d\n",ok?"ok  ":"FAIL",tv[k].page,o,(int)strlen(o)); }
+	  uint8_t order[UDS_PAGES_MAX]; pageOrderBuild(uds_params_array[0],total_pages_in_dashboard_menu_gasoline,order);
+	  int ok=order[0]==74 && order[1]==75 && order[2]==76 && order[3]==77 && order[4]==67 && total_pages_in_dashboard_menu_gasoline==78;
+	  if(!ok) fails++; printf("%s wide pages come first: five values, four, then three\n",ok?"ok  ":"FAIL"); }
+	#endif
+	{ float v[PAGE_VALUES_MAX]={14.7f,-120,100}; char o[64]; memset(o,0,sizeof o); buildLineWithFormat(uds_params_array[0][71].name,v,uds_params_array[0][71].udsParamId,o);
 	  int ok=strstr(o,"-120")!=0; if(!ok) fails++; printf("%s battery current of three digits is not cut\n",ok?"ok  ":"FAIL"); }
 	{ for(int fuel=0;fuel<2;fuel++){
 	    uint8_t total=fuel?total_pages_in_dashboard_menu_diesel:total_pages_in_dashboard_menu_gasoline, order[UDS_PAGES_MAX], seen[UDS_PAGES_MAX]={0}, shown[240];
-	    uint8_t comb=pageOrderBuild(uds_params_array[fuel],total,order); int ok=1, last=3;
+	    uint8_t comb=pageOrderBuild(uds_params_array[fuel],total,order); int ok=1, last=PAGE_VALUES_MAX;
 	    for(int i=0;i<total;i++){ int c=pageValueCount(&uds_params_array[fuel][order[i]]); ok&=!seen[order[i]] && c<=last && ((i<comb)==(c>1)); last=c; seen[order[i]]=1; }
-	    if(!fuel) ok&=order[0]==67 && order[6]==73;
+	    { int w=(PAGE_VALUES_MAX>3)?4:0; if(!fuel) ok&=order[w]==67 && order[w+6]==73; }
 	    if(!ok) fails++; printf("%s order fuel %d: every page once, three then two then one (combined %d of %d)\n",ok?"ok  ":"FAIL",fuel,comb,total);
 	    int saves=0, pages=0; for(int pos=0;pos<total+2;pos++){ uint8_t e=pageMenuEntry(order,total,comb,pos); if(e==PAGE_MENU_SAVE){ saves++; ok&=(pos==comb || pos==total+1); } else { pages++; ok&=(pageValueCount(&uds_params_array[fuel][e])>1)==(pos<comb); } }
 	    ok&= saves==2 && pages==total && pageMenuStep(total,total+1,1)==0 && pageMenuStep(total,0,-1)==total+1 && pageMenuStep(total,total-3,10)==0 && pageMenuStep(total,5,-10)==total+1 && pageMenuStep(total,0,1)==1;

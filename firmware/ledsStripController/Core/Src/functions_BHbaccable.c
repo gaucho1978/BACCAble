@@ -171,8 +171,8 @@
 	void BHperiodicCheck(){
 		dnaRestoreProcess(); //DNA memory 18/10/2026
 		if(requestToSendOneFrame>0){ //if requested by a message received from master baccable
-			//send one msg to write something on the dashboard each 50msec (one frame each 300msec)
-			if (currentTime-lastSentTelematic_display_info_msg_Time>50){
+			//one frame every TIMING__BH____DASHBOARD_FRAME_PAUSE_MS, 6 frames for a line
+			if (currentTime-lastSentTelematic_display_info_msg_Time>TIMING__BH____DASHBOARD_FRAME_PAUSE_MS){
 				lastSentTelematic_display_info_msg_Time=currentTime;
 				//a new line is taken only before its first frame, so one write never mixes two texts
 				if(paramsStringCharIndex==0 && dashboardPageStringPending){

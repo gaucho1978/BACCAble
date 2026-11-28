@@ -1,14 +1,18 @@
 #include "uds_parameters.h"
 
-	float dashboardParamCouple[3];
-	float dashboardParamMaxHold[3]; // stores max value for each displayed param (used by Max Hold feature)
+	float dashboardParamCouple[PAGE_VALUES_MAX];
+	float dashboardParamMaxHold[PAGE_VALUES_MAX]; // stores max value for each displayed param (used by Max Hold feature)
 
 
 	uint8_t shownParamsArray[240];
 	uint8_t params_setup_dashboardPageIndex=0;
 	uint8_t total_pages_in_params_setup_dashboard_menu=0;
 
+	#ifdef LARGE_DISPLAY
+	uint8_t total_pages_in_dashboard_menu_gasoline=78; //as below and 4 pages of four or five values
+	#else
 	uint8_t total_pages_in_dashboard_menu_gasoline=74; //47 upstream pages, 20 two or one value pages, 7 three value pages
+	#endif
 	uint8_t total_pages_in_dashboard_menu_diesel=57; //brake in show params 10/10/2026 - was 56
 	uint8_t currentParamElementSelection=0;
 	
@@ -95,6 +99,12 @@
 					[71]={.name="$2.1fV $4.0fA $3.0f%",	.udsParamId={35,	4,	21	},	.values=3}, //battery voltage, current and charge
 					[72]={.name="G$enum T$3.0f B$1.2f",	.udsParamId={6,	2,	24	},	.values=3}, //gear, torque and boost
 					[73]={.name="E$4.0f C$4.0f T$3.0f",	.udsParamId={40,	41,	22	},	.values=3}, //exhaust gas, catalyst and intercooler air
+					#ifdef LARGE_DISPLAY //24 characters
+					[74]={.name="O$3.0f W$3.0f G$3.0f U$3.0f I$3.0f",	.udsParamId={5,	42,	33,	32,	22	},	.values=5}, //oil, water, gearbox, UniAir, intercooler air
+					[75]={.name="G$enum T$3.0f B$1.2f M$1.2f I$3.0f",	.udsParamId={6,	2,	24,	90,	22	},	.values=5}, //gear, torque, boost, manifold, intercooler air
+					[76]={.name="P$1.1f O$3.0f W$3.0f $2.1fV",			.udsParamId={0,	5,	42,	35	},	.values=4}, //oil pressure, oil, water, battery voltage
+					[77]={.name="E$4.0f C$4.0f O$3.0f W$3.0f",			.udsParamId={40,	41,	5,	42	},	.values=4}, //exhaust gas, catalyst, oil, water
+					#endif
 					//
 //					{.name="RAM: $5.0fB",						.udsParamId={16,	16		}}, //Free RAM
 //									{.name={'T', 'Y', 'R', 'E', ' ', 'R', 'F', ':', ' ',},              .reqId=0x18DAC7F1,  .reqLen=4,  .reqData=SWAP_UINT32(0x022240B3),   .replyId=0x18DAF1C7,    .replyLen=1,    .replyOffset=4, .replyValOffset=-50,    .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={0xB0,'C'}                        }, // LIMITE BYTE
@@ -398,4 +408,8 @@
 	}
 
 	//Params Setup names of the three value pages, from THREE_VALUE_PAGES_FIRST (their templates are only letters)
-	const char * const threeValuePageLabels[7]={ "UAIR OIL WAT", "OIL WAT GBOX", "MAP BOOST IAT", "OILP OIL WAT", "BATT V A %", "GEAR TQ BOOST", "EGT CAT IAT" };
+	const char * const threeValuePageLabels[COMBINED_PAGE_LABELS]={ "UAIR OIL WAT", "OIL WAT GBOX", "MAP BOOST IAT", "OILP OIL WAT", "BATT V A %", "GEAR TQ BOOST", "EGT CAT IAT"
+	#ifdef LARGE_DISPLAY
+		, "5 TEMPS", "5 GEAR TQ BST MAP", "4 OILP OIL WAT V", "4 EGT CAT OIL WAT"
+	#endif
+	};

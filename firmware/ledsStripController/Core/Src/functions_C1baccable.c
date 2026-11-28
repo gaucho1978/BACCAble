@@ -27,10 +27,49 @@
 	uint8_t paramsSetupPage(uint8_t pos){
 		return pageMenuEntry(pageOrder, total_pages_in_params_setup_dashboard_menu, pageOrderCombined, pos);
 	}
-	void udsReplyReceived(void){ udsAwaitingReply=0; }
+	static uint8_t udsRoundLeft=0;	//requests still to send in this period, after the one in flight
+	//values the board already has cost no request. Returns the mask of the values that need one
+	static uint8_t refreshNativeValues(const uds_params_couple_element *page, uint8_t count){
+		uint8_t udsMask=0;
+		for(uint8_t k=0;k<count;k++){
+			if(single_uds_params_array[page->udsParamId[k]].reqId>0xFF) udsMask|=(uint8_t)(1u<<k);
+			else dashboardParamCouple[k]=applyHold(k,getNativeParam(page->udsParamId[k]));
+		}
+		return udsMask;
+	}
+	static void udsRequestElement(const uds_params_couple_element *page, uint8_t el){
+		currentParamElementSelection=el;
+		const uds_param_single_element *rec=&single_uds_params_array[page->udsParamId[el]];
+		uds_parameter_request_msg_header.ExtId=rec->reqId;
+		memcpy(&uds_parameter_request_msg_data[0],&rec->reqData,rec->reqLen);
+		uds_parameter_request_msg_header.DLC=rec->reqLen;
+		if(rec->replyFlags & UDS_REPLY_OBD){ //OBD request: 8 bytes, padded with zeros
+			memset(&uds_parameter_request_msg_data[3],0,5);
+			uds_parameter_request_msg_header.DLC=8;
+		}
+		can_tx(&uds_parameter_request_msg_header, uds_parameter_request_msg_data); //transmit the request
+		udsAwaitingReply=1;
+	}
+	uint8_t udsPageBusy(void){ return udsAwaitingReply || udsRoundLeft; }
+	//called when the value of the element in flight has been stored: asks the next requested value of the page at once,
+	//so all of them are refreshed in one period. The line is sent once, when the last one has arrived.
+	void udsReplyReceived(void){
+		udsAwaitingReply=0;
+		const uds_params_couple_element *page=&uds_params_array[function_is_diesel_enabled][dashboardPageIndex];
+		uint8_t count=pageValueCount(page);
+		uint8_t udsMask=refreshNativeValues(page,count); //values from the bus: as fresh as the line
+		if(udsRoundLeft){
+			udsRoundLeft--;
+			uint8_t next=pageNextElement(udsMask, count, currentParamElementSelection);
+			if(next!=0xFF){ udsRequestElement(page,next); return; }
+		}
+		udsRoundLeft=0;
+		sendDashboardPageToSlaveBaccable();
+	}
 	void resetPageValues(void){
 		for(uint8_t i=0;i<PAGE_VALUES_MAX;i++) dashboardParamCouple[i]=NAN;
 		udsAwaitingReply=0;
+		udsRoundLeft=0;
 	}
 	void C1baccableInitCheck(){
 		#ifndef DISABLE_LOW_CONSUME
@@ -360,8 +399,9 @@
 		if(giuliaWatchMode==GW_MODE_OFF) return;
 		if(faultsStateMachine!=0xFF || clearFaultsRequest || elm327ActivationConfirmed) return; //another UDS user owns the engine ECU
 		uint32_t since=currentTime-last_sent_uds_parameter_request_Time;
-		const uint32_t period=500; //the screen period below
+		const uint32_t period=TIMING__C1____DASHBOARD_PAGE_PERIOD_MS; //the screen period below
 		if(since<GW_GUARD_MS || (since+GW_GUARD_MS>period && since<period+50)) return; //too close to the page request
+		if(udsPageBusy() && since<period-GW_GUARD_MS-20) return; //the page is still asking its values
 		uint8_t item=gwNextItem(&gw,currentTime,giuliaWatchMode);
 		if(item==GW_ITEM_NONE) return;
 		static CAN_TxHeaderTypeDef h={.IDE=CAN_ID_EXT, .RTR=CAN_RTR_DATA, .ExtId=0x18DA10F1, .DLC=4};
@@ -825,7 +865,7 @@
 		giuliaWatchPeriodic(); //ECM watch
 		//send a parameter request each xx msec if dashboard menu shall be visible
 		//baccableDashboardMenuVisible=1; //force menu always on, just for debug
-		if((currentTime-last_sent_uds_parameter_request_Time>500) && baccableDashboardMenuVisible ){
+		if((currentTime-last_sent_uds_parameter_request_Time>TIMING__C1____DASHBOARD_PAGE_PERIOD_MS) && baccableDashboardMenuVisible ){
 			last_sent_uds_parameter_request_Time=currentTime;
 
 
@@ -837,31 +877,19 @@
 					if(main_dashboardPageIndex==1){ //we are in show params submenu
 						clearFaultsRequest=0; //ensure we don't perform more tasks simoultaneously
 						const uds_params_couple_element *page=&uds_params_array[function_is_diesel_enabled][dashboardPageIndex];
-						uint8_t count=pageValueCount(page), udsMask=0;
-						//values the board already has cost no request: all of them are refreshed on every tick
-						for(uint8_t k=0;k<count;k++){
-							if(single_uds_params_array[page->udsParamId[k]].reqId>0xFF) udsMask|=(uint8_t)(1u<<k);
-							else dashboardParamCouple[k]=applyHold(k,getNativeParam(page->udsParamId[k]));
-						}
-						//one request per tick, the requested values take turns
+						uint8_t count=pageValueCount(page);
+						uint8_t udsMask=refreshNativeValues(page,count);
+						//the requested values are asked one after the other inside the period: the first here, each next one when
+						//the reply arrives (udsReplyReceived). After a missing reply the period starts from the next value.
 						uint8_t next=pageNextElement(udsMask, count, currentParamElementSelection);
 						if(next==0xFF){
 							sendDashboardPageToSlaveBaccable();  //Send params to BH board
 						}else{
-							if(udsAwaitingReply && udsMask!=(uint8_t)((1u<<count)-1)) sendDashboardPageToSlaveBaccable(); //no reply: keep the other values alive
-							currentParamElementSelection=next;
-							const uds_param_single_element *rec=&single_uds_params_array[page->udsParamId[next]];
-							//request current parameter to ECU
-							uds_parameter_request_msg_header.ExtId=rec->reqId;
-							memcpy(&uds_parameter_request_msg_data[0],&rec->reqData,rec->reqLen);
-							uds_parameter_request_msg_header.DLC=rec->reqLen;
-							if(rec->replyFlags & UDS_REPLY_OBD){ //OBD request: 8 bytes, padded with zeros
-								memset(&uds_parameter_request_msg_data[3],0,5);
-								uds_parameter_request_msg_header.DLC=8;
-							}
-							//onboardLed_blue_on();
-							can_tx(&uds_parameter_request_msg_header, uds_parameter_request_msg_data); //transmit the request
-							udsAwaitingReply=1;
+							if(udsAwaitingReply) sendDashboardPageToSlaveBaccable(); //no reply: show what arrived
+							udsRoundLeft=0;
+							for(uint8_t k=0;k<count;k++) if(udsMask & (1u<<k)) udsRoundLeft++;
+							udsRoundLeft--; //the one asked now
+							udsRequestElement(page,next);
 						}
 					}
 
@@ -1008,7 +1036,7 @@
 
 	void sendMainDashboardPageToSlaveBaccable(){
 		uint8_t tmpStrLen=0;
-		uartTxMsg[0]= BhBusIDparamString;//first char shall be a # to talk with slave canable connected to BH can bus
+		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
 		char tmpfloatString[5]; //temp array
 
 		// 4WD disabled overlay management // 4wd constraint relax change 24/08/2026
@@ -1350,7 +1378,7 @@
 
 	void sendSetupDashboardPageToSlaveBaccable(){
 		//uint8_t tmpStrLen=0;
-		uartTxMsg[0]= BhBusIDparamString;//first char shall be a # to talk with slave canable connected to BH can bus
+		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
 
 		char tmpfloatString[5]; //temp array for shift and launch threshods
 		//update records if required
@@ -1643,7 +1671,7 @@
 	}
 
 	void sendParamsSetupDashboardPageToSlaveBaccable(){
-		uartTxMsg[0]= BhBusIDparamString;//first char shall be a # to talk with slave canable connected to BH can bus
+		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
 		uint8_t menuPage=paramsSetupPage(params_setup_dashboardPageIndex);
 		switch(menuPage){
 			case PAGE_MENU_SAVE: //{'S','A','V','E','&','E','X','I','T',},
@@ -1672,10 +1700,10 @@
 				uartTxMsg[2]=' ';
 				uartTxMsg[3]=' ';
 
-				char tmpName[DASHBOARD_MESSAGE_MAX_LENGTH + 5];
+				char tmpName[UDS_PAGE_NAME_LEN];
 
 				const char *menuName=uds_params_array[function_is_diesel_enabled][menuPage].name;
-				if(uds_params_array[function_is_diesel_enabled][menuPage].values==3 && menuPage>=THREE_VALUE_PAGES_FIRST) menuName=threeValuePageLabels[menuPage-THREE_VALUE_PAGES_FIRST];
+				if(uds_params_array[function_is_diesel_enabled][menuPage].values>=3 && menuPage>=THREE_VALUE_PAGES_FIRST && menuPage<THREE_VALUE_PAGES_FIRST+COMBINED_PAGE_LABELS) menuName=threeValuePageLabels[menuPage-THREE_VALUE_PAGES_FIRST];
 				memcpy(tmpName, menuName, strlen(menuName) + 1);
 
 				uint8_t tmpStrLen=removePatterns(tmpName); //remove special patterns from template
@@ -1703,7 +1731,7 @@
 	}
 
 	void sendDashboardPageToSlaveBaccable(){
-		uartTxMsg[0]= BhBusIDparamString;//first char shall be a # to talk with slave canable connected to BH can bus
+		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
 
 		// 4WD disabled overlay management // 4wd constraint relax change 24/08/2026
 		if(function_4wd_disabler_enabled && _4wd_disabled > 0) { // 4wd constraint relax change 24/08/2026
@@ -1810,7 +1838,7 @@
 	// syntax: $n.yf or $enum
 	// n = 0..6 (integer part), y = 0..3 (decimal)
 
-	void buildLineWithFormat(const char* template, float values[3], const uint8_t paramId[3], char* result) {
+	void buildLineWithFormat(const char* template, float values[PAGE_VALUES_MAX], const uint8_t paramId[PAGE_VALUES_MAX], char* result) {
 		//onboardLed_red_blink(5);
 	    int i = 0;   // indice output
 	    int which = 0; // 0 = val1, 1 = val2
@@ -1971,7 +1999,7 @@
 
 	void clearDashboardBaccableMenu(){
 		//prepare empty message
-		uartTxMsg[0]=BhBusIDparamString; //# to send message to baccable slave connected to BH can bus
+		uartTxMsg[0]=BhBusIDparamString; UART_TX_CLEAR_TAIL(); //# to send message to baccable slave connected to BH can bus
 		for(uint8_t i=1;i<UART_BUFFER_SIZE;i++){
 			uartTxMsg[i]=0x20; //space char
 		}
@@ -2594,7 +2622,7 @@
 			memcpy(&row[7],"not bound",9);
 			return;
 		}
-		char tmpName[DASHBOARD_MESSAGE_MAX_LENGTH + 5];
+		char tmpName[UDS_PAGE_NAME_LEN];
 		memcpy(tmpName, uds_params_array[function_is_diesel_enabled][page].name, strlen(uds_params_array[function_is_diesel_enabled][page].name) + 1);
 		uint8_t len=removePatterns(tmpName);
 		if(len>DASHBOARD_MESSAGE_MAX_LENGTH-7) len=DASHBOARD_MESSAGE_MAX_LENGTH-7;
@@ -2654,7 +2682,7 @@
 			if(warnCriticalActive()){
 				if(currentTime-lastHiddenLine>=500){
 					lastHiddenLine=currentTime;
-					uartTxMsg[0]=BhBusIDparamString;
+					uartTxMsg[0]=BhBusIDparamString; UART_TX_CLEAR_TAIL();
 					if(warnOverlay(currentTime,&uartTxMsg[1])){
 						addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
 						hiddenLineShown=1;
