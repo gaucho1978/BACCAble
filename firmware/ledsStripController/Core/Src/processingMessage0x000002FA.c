@@ -132,6 +132,10 @@ void processingMessage0x000002FA(){
 										if(main_dashboardPageIndex==12) main_dashboardPageIndex++;
 									}
 
+									if(function_jingle_enabled==0){ //jingle 28/11/2026
+										if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
+									}
+
 									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
 									//onboardLed_blue_on();
 									sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
@@ -216,6 +220,10 @@ void processingMessage0x000002FA(){
 											if(main_dashboardPageIndex==12) main_dashboardPageIndex++;
 										}
 
+										if(function_jingle_enabled==0){ //jingle 28/11/2026
+											if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
+										}
+
 										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
 										//onboardLed_blue_on();
 										sendMainDashboardPageToSlaveBaccable();//send dashboard page to BH
@@ -270,6 +278,10 @@ void processingMessage0x000002FA(){
 									main_dashboardPageIndex-= 1; //set next page
 
 									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
+
+									if(function_jingle_enabled==0){ //jingle 28/11/2026
+										if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
+									}
 
 									if(QV_exhaust_flap_function_enabled==0){
 										if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
@@ -352,6 +364,10 @@ void processingMessage0x000002FA(){
 									case 0: //main menu
 										main_dashboardPageIndex-= 1; //set next page
 										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
+
+										if(function_jingle_enabled==0){ //jingle 28/11/2026
+											if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
+										}
 
 										if(QV_exhaust_flap_function_enabled==0){
 											if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
@@ -567,6 +583,9 @@ void processingMessage0x000002FA(){
 										dashboardParamCouple[1]=NAN;
 									}
 									break;
+								case 16: //PLAY JINGLE //jingle 28/11/2026
+									jingleStart(function_jingle_enabled); //only in Neutral or P
+									break;
 								default:
 									break;
 							}
@@ -608,7 +627,8 @@ void processingMessage0x000002FA(){
 												((uint16_t)parkSensorsMuteFunctionEnabled				!= readFromFlash(30))	|| //FRONT_PARK_MUTE
 												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
 												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
-												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	){ //DNA_MEMORY //DNA memory 18/10/2026
+												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
+												((uint16_t)function_jingle_enabled						!= readFromFlash(34))	){ //JINGLE //jingle 28/11/2026
 													//sniffer function 24/08/2026 - BEGIN
 													//the only setting here with a real hardware side effect (usb re-enumeration), so unlike every
 													//other setting above it is deliberately applied here, at save&exit, rather than immediately on
@@ -803,6 +823,11 @@ void processingMessage0x000002FA(){
 											break;
 										case 31: //{'O',' ',' ','D','N','A',' ','M','e','m','o','r','y'} //DNA memory 18/10/2026
 											dnaMemoryFunctionEnabled=!dnaMemoryFunctionEnabled;
+											break;
+										case 32: //{'O',' ',' ','J','i','n','g','l','e'} //jingle 28/11/2026
+											function_jingle_enabled++;
+											if(function_jingle_enabled>JINGLE_MAX_BLIPS) function_jingle_enabled=0; //rotative selection 0=disabled, 1 to 5=number of blips
+											if(function_jingle_enabled) jingleStart(function_jingle_enabled); //play it at once (only in Neutral or P)
 											break;
 										default:
 											break;

@@ -26,84 +26,28 @@ const char *FW_VERSION=_FW_VERSION;
 	int8_t pedal_map_power=0; //pedal map amplification, between -10 and +10
 	uint8_t pedal_map_power_adapted=0; //adaptation depending on current map
 	uint32_t last_queued_serial_to_schizzaForte_msg_time=TIMING__ALL___SERIAL_IGNORE_WINDOW_MS;
-	uint8_t playMotorJingle=0; //position of the execution of the jingle. set to 255 to play jingle
-
-	uint8_t jingleArray[255] = {
-	    // 0 ×10
-	    0,0,0,0,0,0,0,0,0,0,
-
-	    // 11 ×10
-	    11,11,11,11,11,11,11,11,11,11,
-
-	    // 22 ×10
-	    22,22,22,22,22,22,22,22,22,22,
-
-	    // 33 ×10
-	    33,33,33,33,33,33,33,33,33,33,
-
-	    // 44 ×10
-	    44,44,44,44,44,44,44,44,44,44,
-
-	    // 55 ×10
-	    55,55,55,55,55,55,55,55,55,55,
-
-	    // 66 ×10
-	    66,66,66,66,66,66,66,66,66,66,
-
-	    // 77 ×10
-	    77,77,77,77,77,77,77,77,77,77,
-
-	    // 88 ×10
-	    88,88,88,88,88,88,88,88,88,88,
-
-	    // 99 ×10
-	    99,99,99,99,99,99,99,99,99,99,
-
-	    // 110 ×10
-	    110,110,110,110,110,110,110,110,110,110,
-
-	    // 121 ×10
-	    121,121,121,121,121,121,121,121,121,121,
-
-	    // 132 ×10
-	    132,132,132,132,132,132,132,132,132,132,
-
-	    // 143 ×10
-	    143,143,143,143,143,143,143,143,143,143,
-
-	    // 154 ×10
-	    154,154,154,154,154,154,154,154,154,154,
-
-	    // 165 ×10
-	    165,165,165,165,165,165,165,165,165,165,
-
-	    // 176 ×10
-	    176,176,176,176,176,176,176,176,176,176,
-
-	    // 187 ×10
-	    187,187,187,187,187,187,187,187,187,187,
-
-	    // 198 ×10
-	    198,198,198,198,198,198,198,198,198,198,
-
-	    // 209 ×10
-	    209,209,209,209,209,209,209,209,209,209,
-
-	    // 220 ×10
-	    220,220,220,220,220,220,220,220,220,220,
-
-	    // 231 ×10
-	    231,231,231,231,231,231,231,231,231,231,
-
-	    // 242 ×10
-	    242,242,242,242,242,242,242,242,242,242,
-
-	    // 253 ×10
-	    253,253,253,253,253,253,253,253,253,253,
-
-	    // Zeri finali per arrivare a 255
-	    0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	//jingle rhythm 28/11/2026 - BEGIN: rhythms of the JINGLE function of the MAIN SETUP MENU (tunable defines in globalVariables.h).
+	//Each beat: accelerator at JINGLE_ACCELERATOR_LEVEL at startMs, back to 0% after durationMs. "pa"=short beat, "pam"=long beat.
+	uint8_t playMotorJingle=0; //1=jingle playing, 0=not playing
+	uint8_t jingleBlipsPlaying=0; //jingle being played: 1 to 5
+	uint8_t jingleBeatIndex=0; //beat being played
+	uint8_t jingleBeatOn=0; //1=accelerator level sent for the current beat, waiting to send 0%
+	uint32_t jingleStartTime=0; //moment the jingle started
+	uint32_t jingleLastMsgTime=0; //moment the last jingle message was queued
+	uint8_t function_jingle_enabled=0; //JINGLE of the MAIN SETUP MENU: 0=off, 1 to 5=selected jingle. saved on flash (slot 34)
+	#define PA(eighth)	{(eighth)*JINGLE_EIGHTH_MS, JINGLE_PA_MS,  JINGLE_ACCELERATOR_LEVEL} //short beat starting at the given eighth
+	#define PAM(eighth)	{(eighth)*JINGLE_EIGHTH_MS, JINGLE_PAM_MS, JINGLE_ACCELERATOR_LEVEL} //long beat starting at the given eighth
+	const uint8_t jingleBeatsCount[JINGLE_MAX_BLIPS]={1,2,3,4,5};
+	const jingleBeat_t jingleBeats[JINGLE_MAX_BLIPS][JINGLE_MAX_BEATS]={
+		{PAM(0),},								//1: pam
+		{PA(0),  PA(1),},						//2: papa
+		{PA(0),  PA(1),  PA(2),},				//3: papapa
+		{PAM(0), PA(2),  PA(3),  PA(4),},		//4: pam papapa
+		{PAM(0), PAM(2), PA(4),  PA(5), PA(6),},	//5: pam pam papapa
 	};
+	#undef PA
+	#undef PAM
+	//jingle rhythm 28/11/2026 - END
 
 	float chronometerElapsedTime_0_100_km_h=60; //stores time statistic in seconds
 	float chronometerElapsedTime_100_200_km_h=60; //stores time statistic in seconds
@@ -168,7 +112,7 @@ const char *FW_VERSION=_FW_VERSION;
 	uint8_t main_dashboardPageIndex=0;
 	uint8_t dashboard_menu_indent_level=0;
 	uint8_t maxHold_enabled=0; // 0=Max Hold OFF, 1=Max Hold ON (RAM only, resets on power cycle)
-	uint8_t dashboard_main_menu_array_len=16;
+	uint8_t dashboard_main_menu_array_len=17; //jingle 28/11/2026 - was 16, PLAY JINGLE added
 	uint8_t dashboard_main_menu_array[20][DASHBOARD_MESSAGE_MAX_LENGTH]={
 			{},
 			{'S','h','o','w',' ','P','a','r','a','m','e','t','e','r','s',' ',' ',' '},
@@ -186,11 +130,12 @@ const char *FW_VERSION=_FW_VERSION;
 			{'S','a','v','e',' ','L','o','g',' ','t','o',' ','F','i','l','e',' ',' '},
 			{'R','e','s','e','t',' ','S','t','a','t','i','s','t','i','c','s',' ',' '},
 		{'M','a','x',' ','H','o','l','d',' ','O','F','F',' ',' ',' ',' ',' ',' '},
+		{'P','l','a','y',' ','J','i','n','g','l','e',' ',' ',' ',' ',' ',' ',' '}, //jingle 28/11/2026 - shown only when Jingle is selected
 
 	};
 	uint8_t setup_dashboardPageIndex=0;
-	uint8_t total_pages_in_setup_dashboard_menu=32; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31
-	uint8_t dashboard_setup_menu_array[32][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31]
+	uint8_t total_pages_in_setup_dashboard_menu=33; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31 //jingle 28/11/2026 - was 32
+	uint8_t dashboard_setup_menu_array[33][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32]
 			{'S','A','V','E','&','E','X','I','T',' ',' ',' ',' ',' ',' ',' ',' ',' '},
 			{'O',' ',' ','S','t','a','r','t','&','S','t','o','p',' ',' ',' ',' ',' '},
 			{'L','a','u','n','c','h','T','o','r','q','u','e',' ','1','0','0','N','m'},
@@ -223,6 +168,7 @@ const char *FW_VERSION=_FW_VERSION;
 			{'O',' ',' ','S','N','I','F','F','E','R',' ',' ',' ',' ',' ',' ',' ',' ',}, //sniffer function 24/08/2026
 			{'O',' ',' ','E','L','M','3','2','7',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, //elm327 function 26/08/2026 - last free slot of the array
 			{'O',' ',' ','D','N','A',' ','M','e','m','o','r','y',' ',' ',' ',' ',' ',}, //DNA memory 18/10/2026
+			{'O',' ',' ','J','i','n','g','l','e',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, //jingle 28/11/2026 - "Jingle n Blip" when selected
 
 		};
 
