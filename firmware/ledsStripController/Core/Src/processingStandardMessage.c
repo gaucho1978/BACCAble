@@ -147,6 +147,7 @@ void processingStandardMessage(){
 						}
 					}
 
+					overtakeTime=overtakeUpdate(currentTime, previousSpeed_km_h, currentSpeed_km_h); //80-120 page
 					previousSpeed_km_h=currentSpeed_km_h;
 
 				}

@@ -9,9 +9,9 @@
 	uint8_t total_pages_in_params_setup_dashboard_menu=0;
 
 	#ifdef LARGE_DISPLAY
-	uint8_t total_pages_in_dashboard_menu_gasoline=78; //as below and 4 pages of four or five values
+	uint8_t total_pages_in_dashboard_menu_gasoline=80; //as below, 4 pages of four or five values, idle and 80-120 pages
 	#else
-	uint8_t total_pages_in_dashboard_menu_gasoline=74; //47 upstream pages, 20 two or one value pages, 7 three value pages
+	uint8_t total_pages_in_dashboard_menu_gasoline=76; //47 upstream pages, 20 two or one value pages, 7 three value pages, idle and 80-120 pages
 	#endif
 	uint8_t total_pages_in_dashboard_menu_diesel=57; //brake in show params 10/10/2026 - was 56
 	uint8_t currentParamElementSelection=0;
@@ -105,6 +105,13 @@
 					[76]={.name="P$1.1f O$3.0f W$3.0f $2.1fV",			.udsParamId={0,	5,	42,	35	},	.values=4}, //oil pressure, oil, water, battery voltage
 					[77]={.name="E$4.0f C$4.0f O$3.0f W$3.0f",			.udsParamId={40,	41,	5,	42	},	.values=4}, //exhaust gas, catalyst, oil, water
 					#endif
+					#ifdef LARGE_DISPLAY
+					#define PAGE_IDLE 78
+					#else
+					#define PAGE_IDLE 74
+					#endif
+					[PAGE_IDLE]={.name="IDLE $4.0f +-$3.0frpm",	.udsParamId={112,	113	}}, //idle rpm and its spread over 2 s, car standing
+					[PAGE_IDLE+1]={.name="80-120Km/h: $2.2fs",	.udsParamId={114,	114	}}, //time from 80 to 120 km/h
 					//
 //					{.name="RAM: $5.0fB",						.udsParamId={16,	16		}}, //Free RAM
 //									{.name={'T', 'Y', 'R', 'E', ' ', 'R', 'F', ':', ' ',},              .reqId=0x18DAC7F1,  .reqLen=4,  .reqData=SWAP_UINT32(0x022240B3),   .replyId=0x18DAF1C7,    .replyLen=1,    .replyOffset=4, .replyValOffset=-50,    .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={0xB0,'C'}                        }, // LIMITE BYTE
@@ -304,6 +311,9 @@
 		[109]={.reqId=0x18DB33F1,	.reqLen=3,	.reqData=SWAP_UINT32(0x02010E00),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0,	.replyFlags=UDS_REPLY_OBD,	.replyValOffset=-128,	.replyScale=0.5,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={0xB0,}	}, //109		OBD 0E timing advance
 		[110]={.reqId=0x18DB33F1,	.reqLen=3,	.reqData=SWAP_UINT32(0x02010400),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0,	.replyFlags=UDS_REPLY_OBD,	.replyValOffset=0,	.replyScale=0.39215686,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'%',}	}, //110		OBD 04 calculated load
 		[111]={.reqId=0x18DB33F1,	.reqLen=3,	.reqData=SWAP_UINT32(0x02014400),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0,	.replyFlags=UDS_REPLY_OBD,	.replyValOffset=0,	.replyScale=0.000030517578,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={' ',}	}, //111		OBD 44 commanded lambda
+		[112]={.reqId=0x24,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //112 engine rpm, for the idle page
+		[113]={.reqId=0x25,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //113 idle spread, +- rpm
+		[114]={.reqId=0x26,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=2,	.replyMeasurementUnit={'s',}	}, //114 time 80-120 km/h
 	
 	};
 
@@ -395,13 +405,13 @@
 		}
 	}
 
-	//copies into the stored settings (slot n is slots[n-1]) only what the main menu changes: slots 35, 36, 37 and 39.
+	//copies into the stored settings (slot n is slots[n-1]) only what the main menu changes: slots 35, 36 and 37.
 	//Everything else keeps the stored value, so Setup menu changes still need SAVE&EXIT.
-	uint8_t mergeMainMenuSlots(uint16_t *slots, uint16_t dnaND, uint16_t dnaAR, uint8_t autoScroll, uint8_t cold){
-		const uint8_t index[4]={34,35,36,38};
-		const uint16_t value[4]={dnaND,dnaAR,autoScroll,cold};
+	uint8_t mergeMainMenuSlots(uint16_t *slots, uint16_t dnaND, uint16_t dnaAR, uint8_t autoScroll){
+		const uint8_t index[3]={34,35,36};
+		const uint16_t value[3]={dnaND,dnaAR,autoScroll};
 		uint8_t changed=0;
-		for(uint8_t i=0;i<4;i++){
+		for(uint8_t i=0;i<3;i++){
 			if(slots[index[i]]!=value[i]){ slots[index[i]]=value[i]; changed=1; }
 		}
 		return changed;

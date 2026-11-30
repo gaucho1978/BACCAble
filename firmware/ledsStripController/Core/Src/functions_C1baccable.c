@@ -554,12 +554,15 @@
 
 	//background requests of the watchdogs. Runs with the engine on, also with the menu hidden.
 	//One request per GW_SLOT_MS, placed between two requests of the page on screen.
+	static uint8_t gwStarved=0;
 	void giuliaWatchPeriodic(void){
 		static uint32_t stopMs=0; static uint8_t hadRun=0;
 		if(engineOnSinceMoreThan5seconds<500 || function_is_diesel_enabled){ if(gwRunning) stopMs=currentTime; gwRunning=0; return; }
 		if(!gwRunning){ gwEngineStart(&gw,currentTime,stopMs,hadRun); hadRun=1; gwRunning=1; } //a Start&Stop pause keeps the state
+		gwStarved=0;
 		if(giuliaWatchMode==GW_MODE_OFF) return;
 		if(faultsStateMachine!=0xFF || clearFaultsRequest || elm327ActivationConfirmed) return; //another UDS user owns the engine ECU
+		gwStarved=gwOverdue(&gw,currentTime,giuliaWatchMode); //a slow ECU keeps the page asking all the time: the page skips one round
 		uint32_t since=currentTime-last_sent_uds_parameter_request_Time;
 		const uint32_t period=screenRefreshPeriodMs(screenRefreshMode); //the screen period below
 		if(since<GW_GUARD_MS || (since+GW_GUARD_MS>period && since<period+50)) return; //too close to the page request
@@ -974,7 +977,11 @@
 		jinglePlay(); //jingle rhythm 28/11/2026 - beats of the jingleBeats table
 
 
-		if(settingsSaveRequested && currentRpmSpeed<400){ settingsSaveRequested=0; saveMainMenuChoices(); }
+		{ //main menu choices: one write, 5 s after the last change, engine stopped (a page erase stalls the cpu)
+			static uint32_t saveAskedAt;
+			if(settingsSaveRequested==1){ settingsSaveRequested=2; saveAskedAt=currentTime; }
+			if(settingsSaveRequested==2 && currentRpmSpeed<400 && currentTime-saveAskedAt>=5000){ settingsSaveRequested=0; saveMainMenuChoices(); }
+		}
 		warningsAndPagesPeriodic(); //warnings, chime, page by drive style, auto scroll
 
 		if(shutdownDashboardMenuRequestTime>0){
@@ -1007,6 +1014,9 @@
 						uint8_t next=pageNextElement(udsMask, count, currentParamElementSelection);
 						if(next==0xFF){
 							sendDashboardPageToSlaveBaccable();  //Send params to BH board
+						}else if(gwStarved && !(udsAwaitingReply && currentTime-udsRequestTime<UDS_REPLY_WAIT_MS)){
+							//the ECM watch has waited too long behind this page: no request in this period, the watch sends its own
+							sendDashboardPageToSlaveBaccable();
 						}else if(udsAwaitingReply && currentTime-udsRequestTime<UDS_REPLY_WAIT_MS){
 							//a slow ECU: its reply is still on the way. The line shows what arrived, the round goes on
 							//when the reply comes, no second request is sent on top of the first.
@@ -1512,6 +1522,7 @@
 		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
 
 		char tmpfloatString[5]; //temp array for shift and launch threshods
+		if(warnCriticalActive() && warnOverlay(currentTime,&uartTxMsg[1])){ addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE); return; } //a critical warning is shown in every menu
 		if(menuTitleSend()) return; //group name after a jump
 		//update records if required
 		switch(setup_dashboardPageIndex){
@@ -1838,6 +1849,7 @@
 
 	void sendParamsSetupDashboardPageToSlaveBaccable(){
 		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
+		if(warnCriticalActive() && warnOverlay(currentTime,&uartTxMsg[1])){ addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE); return; } //a critical warning is shown in every menu
 		uint8_t menuPage=paramsSetupPage(params_setup_dashboardPageIndex);
 		switch(menuPage){
 			case PAGE_MENU_SAVE: //{'S','A','V','E','&','E','X','I','T',},
@@ -1984,6 +1996,9 @@
 			case 18://brake pedal press percentage, from 0x107 //brake in show params 10/10/2026
 				return brakeTravelStatus;
 				break;
+			case 112: return (float)currentRpmSpeed; //idle page
+			case 113: return (idleSpread==0xFF) ? NAN : (float)idleSpread; //no value: blank
+			case 114: return overtakeTime; //80-120 km/h
 			default:
 				break;
 		}
@@ -2260,7 +2275,7 @@
 	static uint8_t saveMainMenuChoices(void){
 		uint16_t slots[SETTINGS_SLOTS];
 		for (uint8_t i = 0; i < SETTINGS_SLOTS; i++) slots[i]=*(volatile uint16_t*)(LAST_PAGE_ADDRESS+(i*4));
-		if(!mergeMainMenuSlots(slots, dnaPagesND, dnaPagesAR, autoScrollMode, giuliaColdMode)) return 0;
+		if(!mergeMainMenuSlots(slots, dnaPagesND, dnaPagesAR, autoScrollMode)) return 0;
 		return writeSettingsPage(slots, SETTINGS_SLOTS);
 	}
 

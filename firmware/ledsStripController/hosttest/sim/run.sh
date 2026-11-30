@@ -9,6 +9,7 @@ for v in 18 24; do
   echo "== $v characters: every page"; python3 -u pages.py out$v $v 2>/dev/null | tail -2
   echo "== $v characters: Hold Mode, Auto Scroll, deferred save, Params Setup, jingle row"; python3 -u features.py out$v $v 2>/dev/null | grep -E "FAIL|fails"; [[ ${pipestatus[1]} == 0 ]] || rc=1
   echo "== $v characters: menu order, group jumps, SAVE&EXIT star, second press, 4WD note"; python3 -u nav.py out$v $v 2>/dev/null | grep -E "FAIL|fails"; [[ ${pipestatus[1]} == 0 ]] || rc=1
+  echo "== $v characters: slow ECU and the watch, flash writes, warning in setup, idle and 80-120 pages"; python3 -u fixes.py out$v $v 2>/dev/null | grep -E "FAIL|fails"; [[ ${pipestatus[1]} == 0 ]] || rc=1
   echo "== $v characters: menus and Screen Rate"; python3 -u menus.py out$v $v 2>/dev/null | grep -E "reverse|values|flash writes|period|stored"
 done
 exit $rc

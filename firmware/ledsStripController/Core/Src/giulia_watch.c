@@ -44,6 +44,13 @@ uint8_t gwNextItem(gw_state *s, uint32_t now, uint8_t mode){
 	return item;
 }
 
+//1 when a request has waited GW_STARVE_MS longer than its turn: the page on screen gives up one round for it
+uint8_t gwOverdue(const gw_state *s, uint32_t now, uint8_t mode){
+	if(GW_MODE_HAS_TEMP(mode)) return now-s->lastPollMs>=GW_SLOT_MS+GW_STARVE_MS;
+	if(GW_MODE_HAS_DTC(mode) && !s->dtcOff) return now-s->lastDtcMs>=GW_DTC_PERIOD_MS+GW_STARVE_MS;
+	return 0;
+}
+
 //fills a single frame request, returns the DLC
 uint8_t gwBuildRequest(const gw_state *s, uint8_t item, uint8_t d[8]){
 	memset(d,0,8);

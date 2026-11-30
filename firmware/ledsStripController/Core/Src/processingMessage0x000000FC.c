@@ -17,6 +17,7 @@ void processingMessage0x000000FC(){
 			#if defined(C1baccable)
 				nativeMaxHoldUpdate(1); //power CV depends on RPM: update max hold at extraction
 				warmupTimerUpdate(currentTime, currentRpmSpeed, oilTemperature); //warm-up timer
+				idleSpread=idleSpreadUpdate(currentTime, currentRpmSpeed, currentSpeed_km_h==0); //idle page
 			#endif
 		}
 	#endif

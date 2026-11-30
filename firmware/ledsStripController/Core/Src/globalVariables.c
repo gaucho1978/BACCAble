@@ -121,6 +121,8 @@ const char *FW_VERSION=_FW_VERSION;
 	uint8_t maxHold_enabled=0; // 0=Hold OFF, 1=Max Hold, 2=Min Hold (RAM only, resets on power cycle)
 	uint8_t warnMode=0; //0=warnings off, 1=text, 2=text and chime. saved on flash (slot 40)
 	uint8_t screenRefreshMode=0; //0=250ms, 1=200ms, 2=350ms, 3=500ms (the period before the change). saved on flash (slot 41)
+	uint8_t idleSpread=0xFF; //+- rpm at idle over 2 s, 0xFF = no value
+	float overtakeTime=0; //last time from 80 to 120 km/h, s
 	uint8_t fourWdNoteMode=0; //>>4WD DISABLED<< note: 0=1 s every 60 s, 1=every 5 s, 2=only when the drive is switched off. slot 42
 	uint16_t dnaPagesND=0; //page bound to Natural (low byte) and Dynamic (high byte), page+1, 0=none. slot 35
 	uint16_t dnaPagesAR=0; //same for All weather (low byte) and Race (high byte). slot 36

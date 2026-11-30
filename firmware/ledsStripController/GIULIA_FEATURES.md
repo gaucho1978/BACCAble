@@ -53,6 +53,16 @@ Press RES to change an entry.
 
 The drive style pages and `Auto Scroll` are written to flash when the engine is not running. This write changes only those settings: Setup menu changes still need `SAVE&EXIT`.
 
+## Idle page, 80-120 page, oil pump stage warning (not tested in the car)
+
+None of the three sends a request: they use frames C1 already reads (rpm 0x0FC, speed 0x101, oil 0x4B2).
+
+- Page `IDLE 752  +-12 rpm`: engine rpm and half of (highest - lowest rpm) over the last 2 s, with the car standing and 600 to 1000 rpm. The spread is blank while moving.
+- Page `80-120Km/h: 5.7 s`: time from 80 to 120 km/h. It starts when the speed rises through 80 and is dropped when the speed falls under 80 or after 30 s. The last finished time stays.
+- Warning `OIL PUMP LOW STAGE` (text, no chime, needs `Warnings`): oil at 60 C or more, 4000 rpm or more and less than 3.0 bar for 3 s. The low stage of the pump gives about 2.2 bar, the high stage 4.4 bar.
+- A critical warning (`OIL PRESSURE LOW`, coolant hot) is now also shown inside Main Setup Menu and Params Setup Menu.
+- With the engine stopped every button press keeps the menu on for 39 s more.
+
 ## Menu order, groups and jumps
 
 The rows keep their numbers in the code. `menu_nav.c` holds the order they are shown in and the group of each row.
@@ -136,6 +146,11 @@ Checked this way: every parameter page, the main and setup menus in both directi
 | branch, 24 characters, BH frame pause 30 ms | 248 ms | 248 ms | 508 ms | 704 ms |
 
 The simulation does not know how the instrument cluster reacts to frames 20 ms apart or to 24 characters: that needs the car.
+
+Three more faults found by a review with the simulation and fixed:
+- `ECM Watch` sent no request at all when the engine ECU needed 45 ms or more per reply, because the page on screen was always waiting for a reply. A watch request that has waited 1.5 s now gets one round of the page;
+- the write of the main menu choices also stored an unsaved `Cold Alarm`. `Cold Alarm` is a setup choice now and is written only by SAVE&EXIT;
+- with the engine stopped every press on `Auto Scroll` or the drive style page erased the settings page. The write now comes once, 5 s after the last change.
 
 Three faults found by the simulation and fixed:
 - with 24 characters the menu rows were sent with six zero bytes at the end. They are sent as spaces now;

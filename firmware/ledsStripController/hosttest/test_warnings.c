@@ -107,5 +107,26 @@ int main(void){
 	  CK(shown==(3000+11*1000)/50, "4WD note: mode 1 shows 1 s every 5 s"); fourWdOverlay(0,0,0);
 	  shown=0; for(uint32_t k=0;k<600000;k+=50) shown+=fourWdOverlay(t+k,1,2);
 	  CK(shown==3000/50, "4WD note: mode 2 shows only the first 3 s"); fourWdOverlay(0,0,0); }
+	{ uint32_t t=5000000; uint8_t r=0xFF; //idle spread
+	  for(int k=0;k<300;k++){ r=idleSpreadUpdate(t,(uint32_t)(750+((k%20)<10?-12:12)),1); t+=10; }
+	  CK(r==12, "idle: 738 to 762 rpm reads +-12");
+	  CK(idleSpreadUpdate(t,750,0)==0xFF && idleSpreadUpdate(t+10,1500,1)==0xFF, "idle: no value while moving or above idle");
+	  for(int k=0;k<150;k++){ r=idleSpreadUpdate(t,750,1); t+=10; } CK(r==0xFF, "idle: a window needs 2 s");
+	  for(int k=0;k<100;k++){ r=idleSpreadUpdate(t,750,1); t+=10; } CK(r==0, "idle: steady rpm reads 0"); }
+	{ uint32_t t=7000000; float v=0, sp=70, prev=70; //80-120
+	  for(int k=0;k<1000;k++){ prev=sp; sp+=0.1f; v=overtakeUpdate(t,prev,sp); t+=10; if(sp>=121) break; }
+	  CK(v>3.9f && v<4.1f, "80-120: 10 km/h per second gives 4.0 s");
+	  CK(overtakeUpdate(t,125,126)==v, "80-120: the time stays after the run");
+	  prev=70; sp=70; for(int k=0;k<300;k++){ prev=sp; sp+=0.1f; overtakeUpdate(t,prev,sp); t+=10; } //up to 100
+	  for(int k=0;k<300;k++){ prev=sp; sp-=0.1f; overtakeUpdate(t,prev,sp); t+=10; }                 //back to 70
+	  CK(overtakeUpdate(t,sp,sp)==v, "80-120: a run that falls under 80 changes nothing"); }
+	{ uint32_t t=9000000; uint8_t on=0; //oil pump stage: warm oil (100 raw = 60 C), 4500 rpm, 2.2 bar
+	  for(int k=0;k<500;k++){ oilWarnEvaluate(t,4500,600,130,22,10); t+=10; }
+	  uint8_t line[19]; memset(line,0,19); for(int k=0;k<700 && !on;k++){ on=warnOverlay(t,line); t+=10; }
+	  CK(on && !memcmp(line,"OIL PUMP LOW STAGE",18), "oil stage: 2.2 bar at 4500 rpm with warm oil is reported");
+	  for(int k=0;k<100;k++){ oilWarnEvaluate(t,4500,600,130,44,10); t+=10; }
+	  on=0; for(int k=0;k<700;k++){ if(warnOverlay(t,line)) on=1; t+=10; } CK(!on, "oil stage: 4.4 bar clears it");
+	  for(int k=0;k<500;k++){ oilWarnEvaluate(t,4500,600,90,22,10); t+=10; }
+	  on=0; for(int k=0;k<700;k++){ if(warnOverlay(t,line) && !memcmp(line,"OIL PUMP",8)) on=1; t+=10; } CK(!on, "oil stage: nothing with oil under 60 C"); }
 	printf("checks=%d fails=%d\n",checks,fails); return fails;
 }

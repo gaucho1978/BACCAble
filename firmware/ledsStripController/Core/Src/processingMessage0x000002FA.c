@@ -134,6 +134,7 @@ void processingMessage0x000002FA(){
 		}
 
 		if(cruiseControlDisabled && (ACC_status==0)){ //if we are allowed to press buttons (CC and ACC disabled), use them in baccable menu
+			if(rx_msg_data[0]!=0x10 && shutdownDashboardMenuRequestTime>0) shutdownDashboardMenuRequestTime=currentTime; //engine stopped: every press keeps the menu on for 39 s more
 			switch(rx_msg_data[0]){
 				case 0x18://if cruise control speed reduction button was pressed, user wants to see next page
 					if(wheelPressedButtonID==0x10 && baccableDashboardMenuVisible){ //if button released, use pressed button
@@ -427,10 +428,6 @@ void processingMessage0x000002FA(){
 									break;
 								case 18: //acknowledge the new faults
 									gw.dtcBase=gw.dtcCount; gw.active&=(uint8_t)~GW_AL_NEW_FAULT;
-									break;
-								case 19: //cold alarm limit: 75, 70, 80, off
-									giuliaColdMode=(giuliaColdMode+1)%4;
-									settingsSaveRequested=1;
 									break;
 								case 15: //Max Hold toggle
 									maxHold_enabled=(maxHold_enabled+1)%3; //OFF, MAX, MIN

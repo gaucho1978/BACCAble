@@ -218,10 +218,10 @@ int main(void){
 	{ const uint16_t want[5]={250,200,350,500,250}; const uint8_t mode[5]={0,1,2,3,255}; int ok=1; for(int k=0;k<5;k++) ok&=(screenRefreshPeriodMs(mode[k])==want[k] && screenRefreshPeriodMs(mode[k])>=200);
 	  if(!ok) fails++; printf("%s screen rate: 250, 200, 350, 500 ms, unknown mode gives 250\n",ok?"ok  ":"FAIL"); }
 	{ uint16_t sl[SETTINGS_SLOTS]; for(int k=0;k<SETTINGS_SLOTS;k++) sl[k]=100+k; sl[34]=0xFFFF;
-	  int ok=mergeMainMenuSlots(sl,0x0201,0x0403,2,1)==1 && sl[34]==0x0201 && sl[35]==0x0403 && sl[36]==2 && sl[38]==1;
-	  for(int k=0;k<SETTINGS_SLOTS;k++) if(k!=34 && k!=35 && k!=36 && k!=38) ok&=(sl[k]==100+k);
-	  if(!ok) fails++; printf("%s deferred save: only slots 35, 36, 37, 39 change\n",ok?"ok  ":"FAIL");
-	  ok=mergeMainMenuSlots(sl,0x0201,0x0403,2,1)==0; if(!ok) fails++; printf("%s deferred save: nothing to write when equal\n",ok?"ok  ":"FAIL"); }
+	  int ok=mergeMainMenuSlots(sl,0x0201,0x0403,2)==1 && sl[34]==0x0201 && sl[35]==0x0403 && sl[36]==2;
+	  for(int k=0;k<SETTINGS_SLOTS;k++) if(k!=34 && k!=35 && k!=36) ok&=(sl[k]==100+k);
+	  if(!ok) fails++; printf("%s deferred save: only slots 35, 36, 37 change\n",ok?"ok  ":"FAIL");
+	  ok=mergeMainMenuSlots(sl,0x0201,0x0403,2)==0; if(!ok) fails++; printf("%s deferred save: nothing to write when equal\n",ok?"ok  ":"FAIL"); }
 	{ //three value pages: normal and extreme values, 18 chars at most
 	  struct { int page; float a,b,c; } tv[]={ {67,84,86,89},{67,-20,-20,-20},{67,130,135,118},{68,86,89,71},{68,-25,-30,-22},{69,0.30f,1.02f,27},{69,2.59f,2.61f,102},
 	    {70,2.2f,86,89},{70,6.5f,-20,105},{71,13.9f,-2,85},{71,14.7f,-120,100},{72,4,250,1.80f},{72,7,-35,1.02f},{73,585,490,27},{73,1015,865,-20} };
@@ -240,7 +240,7 @@ int main(void){
 	    buildLineWithFormat(e->name,tv[k].v,e->udsParamId,o);
 	    int ok=strlen(e->name)<UDS_PAGE_NAME_LEN && strlen(o)<=24 && pageValueCount(e)==tv[k].n; if(!ok) fails++; printf("%s wide %d [%s] %d\n",ok?"ok  ":"FAIL",tv[k].page,o,(int)strlen(o)); }
 	  uint8_t order[UDS_PAGES_MAX]; pageOrderBuild(uds_params_array[0],total_pages_in_dashboard_menu_gasoline,order);
-	  int ok=order[0]==74 && order[1]==75 && order[2]==76 && order[3]==77 && order[4]==67 && total_pages_in_dashboard_menu_gasoline==78;
+	  int ok=order[0]==74 && order[1]==75 && order[2]==76 && order[3]==77 && order[4]==67 && total_pages_in_dashboard_menu_gasoline==80;
 	  if(!ok) fails++; printf("%s wide pages come first: five values, four, then three\n",ok?"ok  ":"FAIL"); }
 	#endif
 	{ float v[PAGE_VALUES_MAX]={14.7f,-120,100}; char o[64]; memset(o,0,sizeof o); buildLineWithFormat(uds_params_array[0][71].name,v,uds_params_array[0][71].udsParamId,o);

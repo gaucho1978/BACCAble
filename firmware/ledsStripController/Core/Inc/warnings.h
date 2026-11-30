@@ -7,7 +7,8 @@
 #define WARN_SLOTS				8	//slot number = priority, 0 is the highest
 #define WARN_TEXT_LEN			18	//DASHBOARD_MESSAGE_MAX_LENGTH
 #define WARN_ID_OIL_PRESSURE	0
-//slots 1..4: ECM watch (coolant hot, new ECM fault, CAC sensor drop, IC air hot), slot 5 is free
+//slots 1..4: ECM watch (coolant hot, new ECM fault, CAC sensor drop, IC air hot)
+#define WARN_ID_OIL_STAGE		5
 #define WARN_ID_OIL_COLD		6
 //slot 7: ECM watch (coolant cold)
 
@@ -52,4 +53,16 @@ uint8_t autoScrollDue(uint32_t now, uint8_t mode, uint8_t allowed, uint8_t curre
 #define FOURWD_PERIOD_MS		60000	//then 1 s every minute
 #define FOURWD_PERIOD_SHORT_MS	5000	//or every 5 s, as before
 uint8_t fourWdOverlay(uint32_t now, uint8_t disabled, uint8_t mode);	//1 while the note is to be shown
+#define WARN_OILS_RPM			4000	//oil pump stage: from this rpm the high stage is expected (4.4 bar)
+#define WARN_OILS_LOW_RAW		30		//3.0 bar: the low stage gives about 2.2 bar
+#define WARN_OILS_CLEAR_RAW		34
+#define WARN_OILS_ON_MS			3000
+#define IDLE_RPM_MIN			600
+#define IDLE_RPM_MAX			1000
+#define IDLE_WINDOW_MS			2000
+#define OVERTAKE_FROM			80.0f
+#define OVERTAKE_TO				120.0f
+#define OVERTAKE_MAX_MS			30000
+uint8_t idleSpreadUpdate(uint32_t now, uint32_t rpm, uint8_t standing);	//+- rpm at idle, 0xFF = no value
+float   overtakeUpdate(uint32_t now, float prevSpeed, float speed);	//80-120 km/h time, s
 #endif

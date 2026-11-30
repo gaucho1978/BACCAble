@@ -56,7 +56,7 @@
 	void shownParamsUpgrade(uint8_t *shown, uint16_t mark, uint8_t isDiesel);
 	#define SETTINGS_SLOTS 42
 	extern const char * const threeValuePageLabels[COMBINED_PAGE_LABELS];
-	uint8_t mergeMainMenuSlots(uint16_t *slots, uint16_t dnaND, uint16_t dnaAR, uint8_t autoScroll, uint8_t cold);	//1: something changed
+	uint8_t mergeMainMenuSlots(uint16_t *slots, uint16_t dnaND, uint16_t dnaAR, uint8_t autoScroll);	//1: something changed
 	#define UDS_REPLY_OBD 0x02 //OBD mode 01 request (02 01 PID), reply is 41 PID data: data start at byte 3
 	#define UDS_PAGES_MAX 80 //pages per fuel type, was 60. One visibility bit per page: must stay <= 240
 	#define UDS_SINGLE_PARAMS_MAX 130 //parameter records, was 100. Index is uint8_t: must stay <= 255

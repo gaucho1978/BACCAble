@@ -202,6 +202,7 @@
 		extern uint8_t warnMode; //warnings
 		extern uint8_t screenRefreshMode; //screen rate
 		extern uint8_t fourWdNoteMode; //4WD note
+		extern uint8_t idleSpread; extern float overtakeTime; //idle page, 80-120 page
 		extern uint16_t dnaPagesND; //page by drive style
 		extern uint16_t dnaPagesAR; //page by drive style
 		extern uint8_t autoScrollMode; //auto scroll

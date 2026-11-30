@@ -120,6 +120,44 @@ void oilWarnEvaluate(uint32_t now, uint32_t rpm, uint16_t engineOnTicks, uint8_t
 		lowOn=0;
 	}
 	warnSet(WARN_ID_OIL_PRESSURE, lowOn, WARN_F_CRITICAL|WARN_F_CHIME, "OIL PRESSURE LOW", now);
+
+	//warm oil, high rpm, and the pressure of the low pump stage: the pump did not switch to the high stage
+	static uint32_t stageSince; static uint8_t stageCond, stageOn;
+	uint8_t g=valid && oilTraw!=0xFF && oilPraw!=0xFF && oilTraw>=WARN_OILT_COLD_RAW && rpm>=WARN_OILS_RPM && oilPraw<(stageOn ? WARN_OILS_CLEAR_RAW : WARN_OILS_LOW_RAW);
+	if(g && !stageCond) stageSince=now;
+	stageCond=g;
+	if(!stageOn){ if(g && now-stageSince>=WARN_OILS_ON_MS) stageOn=1; }
+	else if(!g) stageOn=0;
+	warnSet(WARN_ID_OIL_STAGE, stageOn && !lowOn, 0, "OIL PUMP LOW STAGE", now);
+}
+
+//idle roughness: half of (highest - lowest rpm) over the last full 2 s with the car standing and the engine at idle.
+//0xFF until one window is complete, and again when the conditions are gone
+uint8_t idleSpreadUpdate(uint32_t now, uint32_t rpm, uint8_t standing){
+	static uint32_t start; static uint16_t lo, hi; static uint8_t open, last=0xFF;
+	if(!standing || rpm<IDLE_RPM_MIN || rpm>IDLE_RPM_MAX){ open=0; last=0xFF; return last; }
+	if(!open){ open=1; start=now; lo=hi=(uint16_t)rpm; return last; }
+	if(rpm<lo) lo=(uint16_t)rpm;
+	if(rpm>hi) hi=(uint16_t)rpm;
+	if(now-start>=IDLE_WINDOW_MS){
+		uint16_t d=(uint16_t)((hi-lo+1)/2);
+		last=(d>250) ? 250 : (uint8_t)d;
+		start=now; lo=hi=(uint16_t)rpm;
+	}
+	return last;
+}
+
+//time from 80 to 120 km/h in seconds. Starts when the speed rises through 80, ends at 120.
+//Dropped when the speed falls under 80 or after 30 s: the last finished time stays
+float overtakeUpdate(uint32_t now, float prevSpeed, float speed){
+	static uint32_t start; static uint8_t running; static float last=0;
+	if(prevSpeed<OVERTAKE_FROM && speed>=OVERTAKE_FROM && speed<OVERTAKE_TO){ running=1; start=now; }
+	if(running){
+		if(speed>=OVERTAKE_TO){ running=0; last=(float)(now-start)/1000.0f; }
+		else if(speed<OVERTAKE_FROM || now-start>OVERTAKE_MAX_MS) running=0;
+		else return (float)(now-start)/1000.0f; //running time while it accelerates
+	}
+	return last;
 }
 
 //drive style (0x384 code) to index
