@@ -27,18 +27,22 @@ Both fuel types share one visibility bit per page number, as upstream already do
 
 ## Pages read from other ECUs
 
-Four pages after the 80-120 page (numbers 76..79, or 80..83 with `LARGE_DISPLAY`). The DIDs and scales come from the AlfaOBD tables. On a Giulia 2.0 petrol of 2017 all four ECUs answer from the C1 bus and the pages show values. The scale of `DISC FL` is not checked: that car answers zero. A page stays blank when its ECU does not answer.
+Eight pages after the 80-120 page (numbers 76..83, or 80..87 with `LARGE_DISPLAY`). The DIDs come from the AlfaOBD tables. On a Giulia 2.0 petrol of 2017 the engine, body computer, ABS, RF hub and instrument cluster answer from the C1 bus. The scales of `FUEL`, `OUTSIDE`, `ATM`, `SERVICE` and `OIL LVL` are checked against raw replies of that car. The scale of `DISC FL` is not checked: that car answers zero. A page stays blank when its ECU does not answer.
 
 | Page | ECU | DID | Value |
 |---|---|---|---|
 | `MAX RPM: 6480` | engine `0x10` | `2005` | byte x 40, the highest engine speed stored by the ECU |
-| `FUEL: 57 %` | body computer `0x40` | `013B` | first byte, per cent |
+| `FUEL: 99 %` | instrument cluster `0x60` | `1001` | two bytes, per cent. 99 at a full tank. The body computer DID `013B` gave 40 at a full tank |
 | `DISC FL: 12.5 %` | ABS `0x28` | `091B` | first two bytes x 0.001, front left brake disc. It may exist only with carbon ceramic brakes |
 | `KEY 300   N.2` | RF hub `0xC7` | `0102` | first two bytes: signal strength of the last key press, third byte: number of programmed keys |
+| `OUTSIDE: -1 °C` | body computer `0x40` | `013C` | byte x 0.5 - 40 |
+| `ATM: 1005mbar` | RF hub `0xC7` | `0A42` | two bytes, mbar |
+| `SERVICE: 12954Km` | instrument cluster `0x60` | `0101` | three bytes x 0.1, distance to the next service |
+| `OIL LVL: 63.3 mm` | engine `0x10` | `3A48` | two bytes / 32, raw oil level |
 
 The ABS and RF hub replies are longer than one frame. The value is taken from the first frame (`UDS_REPLY_FF`), and no flow control is sent, so the ECU drops the rest of the reply after its timeout.
 
-`UDS_PAGES_MAX` is 88 now (was 80). The visibility mark changed: a board saved by the 80 page build keeps its choices and shows the pages past 80.
+`UDS_PAGES_MAX` is 88 now (was 80). The 24 character build uses all 88 pages. The visibility mark changed: a board saved by the 80 page build keeps its choices and shows the pages past 80.
 
 ## SNIFFER: frames sent on request of the usb host (C2 and BH)
 

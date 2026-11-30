@@ -240,7 +240,7 @@ int main(void){
 	    buildLineWithFormat(e->name,tv[k].v,e->udsParamId,o);
 	    int ok=strlen(e->name)<UDS_PAGE_NAME_LEN && strlen(o)<=24 && pageValueCount(e)==tv[k].n; if(!ok) fails++; printf("%s wide %d [%s] %d\n",ok?"ok  ":"FAIL",tv[k].page,o,(int)strlen(o)); }
 	  uint8_t order[UDS_PAGES_MAX]; pageOrderBuild(uds_params_array[0],total_pages_in_dashboard_menu_gasoline,order);
-	  int ok=order[0]==74 && order[1]==75 && order[2]==76 && order[3]==77 && order[4]==67 && total_pages_in_dashboard_menu_gasoline==84;
+	  int ok=order[0]==74 && order[1]==75 && order[2]==76 && order[3]==77 && order[4]==67 && total_pages_in_dashboard_menu_gasoline==88;
 	  if(!ok) fails++; printf("%s wide pages come first: five values, four, then three\n",ok?"ok  ":"FAIL"); }
 	#endif
 	{ float v[PAGE_VALUES_MAX]={14.7f,-120,100}; char o[64]; memset(o,0,sizeof o); buildLineWithFormat(uds_params_array[0][71].name,v,uds_params_array[0][71].udsParamId,o);
@@ -271,7 +271,11 @@ int main(void){
 	  int p0=76;
 	  #endif
 	  pg(p0,B(4,0x62,0x20,0x05,0xA2,0,0,0),0,0,0,"MAX RPM: 6480");
-	  pg(p0+1,B(5,0x62,0x01,0x3B,57,60,0,0),0,0,0,"FUEL: 57 %");
+	  pg(p0+1,B(5,0x62,0x10,0x01,0x00,0x63,0,0),0,0,0,"FUEL: 99 %");
+	  pg(p0+4,B(4,0x62,0x01,0x3C,0x4E,0,0,0),0,0,0,"OUTSIDE: -1 \xB0""C");
+	  pg(p0+5,B(5,0x62,0x0A,0x42,0x03,0xED,0,0),0,0,0,"ATM: 1005mbar");
+	  pg(p0+6,B(6,0x62,0x01,0x01,0x01,0xFA,0x04,0),0,0,0,"SERVICE: 12954Km");
+	  pg(p0+7,B(5,0x62,0x3A,0x48,0x07,0xEB,0,0),0,0,0,"OIL LVL: 63.3 mm");
 	  pg(p0+2,B(0x10,0x0B,0x62,0x09,0x1B,0x30,0xD4,0x11),0,0,0,"DISC FL: 12.5 %");
 	  pg(p0+3,B(0x10,0x0C,0x62,0x01,0x02,0x01,0x2C,0x02),B(0x10,0x0C,0x62,0x01,0x02,0x01,0x2C,0x02),0,0,"KEY 300   N.2");
 	  float v=-1; int ok;

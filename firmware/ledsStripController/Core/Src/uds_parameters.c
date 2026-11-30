@@ -9,9 +9,9 @@
 	uint8_t total_pages_in_params_setup_dashboard_menu=0;
 
 	#ifdef LARGE_DISPLAY
-	uint8_t total_pages_in_dashboard_menu_gasoline=84; //as below, 4 pages of four or five values
+	uint8_t total_pages_in_dashboard_menu_gasoline=88; //as below, 4 pages of four or five values
 	#else
-	uint8_t total_pages_in_dashboard_menu_gasoline=80; //47 upstream pages, 20 two or one value pages, 7 three value pages, idle and 80-120 pages, 4 pages of other ECUs
+	uint8_t total_pages_in_dashboard_menu_gasoline=84; //47 upstream pages, 20 two or one value pages, 7 three value pages, idle and 80-120 pages, 8 pages of other ECUs
 	#endif
 	uint8_t total_pages_in_dashboard_menu_diesel=57; //brake in show params 10/10/2026 - was 56
 	uint8_t currentParamElementSelection=0;
@@ -114,9 +114,13 @@
 					[PAGE_IDLE+1]={.name="80-120Km/h: $2.2fs",	.udsParamId={114,	114	}}, //time from 80 to 120 km/h
 					//DIDs and scales below come from the AlfaOBD tables, not checked on a car yet
 					[PAGE_IDLE+2]={.name="MAX RPM: $4.0f",		.udsParamId={115,	115	}}, //highest engine speed stored by the ECM
-					[PAGE_IDLE+3]={.name="FUEL: $3.0f%",			.udsParamId={116,	116	}}, //fuel level from the body computer
+					[PAGE_IDLE+3]={.name="FUEL: $3.0f%",			.udsParamId={116,	116	}}, //fuel level from the instrument cluster
 					[PAGE_IDLE+4]={.name="DISC FL: $3.1f%",		.udsParamId={117,	117	}}, //front left brake disc value from the ABS
 					[PAGE_IDLE+5]={.name="KEY $5.0f N.$1.0f",	.udsParamId={118,	119	}}, //key fob signal strength and number of programmed keys
+					[PAGE_IDLE+6]={.name="OUTSIDE: $3.0f\xB0" "C",	.udsParamId={120,	120	}}, //outside temperature from the body computer
+					[PAGE_IDLE+7]={.name="ATM: $4.0fmbar",		.udsParamId={121,	121	}}, //atmospheric pressure from the RF hub
+					[PAGE_IDLE+8]={.name="SERVICE: $5.0fKm",	.udsParamId={122,	122	}}, //distance to the next service from the instrument cluster
+					[PAGE_IDLE+9]={.name="OIL LVL: $3.1fmm",	.udsParamId={123,	123	}}, //engine oil level from the ECM
 					//
 //					{.name="RAM: $5.0fB",						.udsParamId={16,	16		}}, //Free RAM
 //									{.name={'T', 'Y', 'R', 'E', ' ', 'R', 'F', ':', ' ',},              .reqId=0x18DAC7F1,  .reqLen=4,  .reqData=SWAP_UINT32(0x022240B3),   .replyId=0x18DAF1C7,    .replyLen=1,    .replyOffset=4, .replyValOffset=-50,    .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={0xB0,'C'}                        }, // LIMITE BYTE
@@ -319,7 +323,11 @@
 		[112]={.reqId=0x24,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //112 engine rpm, for the idle page
 		[113]={.reqId=0x25,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //113 idle spread, +- rpm
 		[115]={.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03222005),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=40,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //115 maximum engine overspeed reached
-		[116]={.reqId=0x18DA40F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322013B),	.replyId=0x18DAF140,	.replyLen=1,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'%',}	}, //116 fuel level, body computer
+		[116]={.reqId=0x18DA60F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03221001),	.replyId=0x18DAF160,	.replyLen=2,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'%',}	}, //116 fuel level, instrument cluster. Checked on the car: 99 at a full tank (body computer 013B gave 40)
+		[120]={.reqId=0x18DA40F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322013C),	.replyId=0x18DAF140,	.replyLen=1,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=0.5,	.replyScaleOffset=-40,	.replyDecimalDigits=1,	.replyMeasurementUnit={0xB0,'C',}	}, //120 outside temperature, body computer. Checked: raw 0x4E = -1.0
+		[121]={.reqId=0x18DAC7F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03220A42),	.replyId=0x18DAF1C7,	.replyLen=2,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'m','b','a','r',}	}, //121 atmospheric pressure, RF hub. Checked: raw 0x03ED = 1005 mbar
+		[122]={.reqId=0x18DA60F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03220101),	.replyId=0x18DAF160,	.replyLen=3,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=0.1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'k','m',}	}, //122 distance to the next service, instrument cluster. Checked: raw 0x01FA04 = 12954 km
+		[123]={.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03223A48),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=0.03125,	.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'m','m',}	}, //123 engine oil level, ECM. Checked: raw 0x07EB = 63.3 mm
 		[117]={.reqId=0x18DA28F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322091B),	.replyId=0x18DAF128,	.replyLen=2,	.replyOffset=0,	.replyFlags=UDS_REPLY_FF,	.replyValOffset=0,	.replyScale=0.001,	.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'%',}	}, //117 front left disc, ABS
 		[118]={.reqId=0x18DAC7F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03220102),	.replyId=0x18DAF1C7,	.replyLen=2,	.replyOffset=0,	.replyFlags=UDS_REPLY_FF,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={0,}	}, //118 key fob signal strength, RF hub
 		[119]={.reqId=0x18DAC7F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03220102),	.replyId=0x18DAF1C7,	.replyLen=1,	.replyOffset=2,	.replyFlags=UDS_REPLY_FF,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={0,}	}, //119 number of programmed keys, RF hub
