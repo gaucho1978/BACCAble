@@ -46,7 +46,9 @@
 	} uds_param_single_element;
 	_Static_assert(sizeof(uds_param_single_element)==40, "uds_param_single_element grew"); //table layout check
 	#define UDS_REPLY_SIGNED 0x01 //signed UDS decoding
-	#define SHOWN_PARAMS_MARK 0x6A32		//last word of the page visibility area: all UDS_PAGES_MAX bits are stored
+	#define SHOWN_PARAMS_MARK 0x6A33		//last word of the page visibility area: all UDS_PAGES_MAX bits are stored
+	#define SHOWN_PARAMS_MARK_80 0x6A32	//the same from the build that stored 80 bits, before the pages of other ECUs
+	#define PAGES_STORED_80 80
 	#define SHOWN_PARAMS_MARK_72 0x6A31	//the same from the build that stored 72 bits, before the three value pages
 	#define THREE_VALUE_PAGES_FIRST 67
 	#define UPSTREAM_PAGES_GASOLINE 47		//pages whose visibility bit older firmware stored, gasoline selected
@@ -58,7 +60,8 @@
 	extern const char * const threeValuePageLabels[COMBINED_PAGE_LABELS];
 	uint8_t mergeMainMenuSlots(uint16_t *slots, uint16_t dnaND, uint16_t dnaAR, uint8_t autoScroll);	//1: something changed
 	#define UDS_REPLY_OBD 0x02 //OBD mode 01 request (02 01 PID), reply is 41 PID data: data start at byte 3
-	#define UDS_PAGES_MAX 80 //pages per fuel type, was 60. One visibility bit per page: must stay <= 240
+	#define UDS_REPLY_FF 0x04 //the reply may be an ISO-TP first frame (10 len 62 DID DID d0 d1 d2): the value must sit in d0..d2. No flow control is sent
+	#define UDS_PAGES_MAX 88 //pages per fuel type, was 60, then 80. One visibility bit per page: must stay <= 240
 	#define UDS_SINGLE_PARAMS_MAX 130 //parameter records, was 100. Index is uint8_t: must stay <= 255
 	#define WARMUP_OIL_RAW 120 //oil 80 C as raw byte of 0x4B2 (raw-40)
 	#define WARMUP_REARM_MS 60000 //engine off longer than this: next start is a new warm-up

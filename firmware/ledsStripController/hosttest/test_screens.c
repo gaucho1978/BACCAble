@@ -240,7 +240,7 @@ int main(void){
 	    buildLineWithFormat(e->name,tv[k].v,e->udsParamId,o);
 	    int ok=strlen(e->name)<UDS_PAGE_NAME_LEN && strlen(o)<=24 && pageValueCount(e)==tv[k].n; if(!ok) fails++; printf("%s wide %d [%s] %d\n",ok?"ok  ":"FAIL",tv[k].page,o,(int)strlen(o)); }
 	  uint8_t order[UDS_PAGES_MAX]; pageOrderBuild(uds_params_array[0],total_pages_in_dashboard_menu_gasoline,order);
-	  int ok=order[0]==74 && order[1]==75 && order[2]==76 && order[3]==77 && order[4]==67 && total_pages_in_dashboard_menu_gasoline==80;
+	  int ok=order[0]==74 && order[1]==75 && order[2]==76 && order[3]==77 && order[4]==67 && total_pages_in_dashboard_menu_gasoline==84;
 	  if(!ok) fails++; printf("%s wide pages come first: five values, four, then three\n",ok?"ok  ":"FAIL"); }
 	#endif
 	{ float v[PAGE_VALUES_MAX]={14.7f,-120,100}; char o[64]; memset(o,0,sizeof o); buildLineWithFormat(uds_params_array[0][71].name,v,uds_params_array[0][71].udsParamId,o);
@@ -264,5 +264,26 @@ int main(void){
 	  if(!ok) fails++; printf("%s request rotation\n",ok?"ok  ":"FAIL"); }
 	{ uint8_t sh[240]; memset(sh,0,sizeof sh); shownParamsUpgrade(sh,SHOWN_PARAMS_MARK_72,0); int ok=sh[47]==0 && sh[66]==0 && sh[67]==1 && sh[73]==1;
 	  if(!ok) fails++; printf("%s upgrade from the 72 bit build: old choice kept, three value pages shown\n",ok?"ok  ":"FAIL"); }
+	{ //pages of other ECUs: DIDs and scales from the AlfaOBD tables
+	  #ifdef LARGE_DISPLAY
+	  int p0=80;
+	  #else
+	  int p0=76;
+	  #endif
+	  pg(p0,B(4,0x62,0x20,0x05,0xA2,0,0,0),0,0,0,"MAX RPM: 6480");
+	  pg(p0+1,B(5,0x62,0x01,0x3B,57,60,0,0),0,0,0,"FUEL: 57 %");
+	  pg(p0+2,B(0x10,0x0B,0x62,0x09,0x1B,0x30,0xD4,0x11),0,0,0,"DISC FL: 12.5 %");
+	  pg(p0+3,B(0x10,0x0C,0x62,0x01,0x02,0x01,0x2C,0x02),B(0x10,0x0C,0x62,0x01,0x02,0x01,0x2C,0x02),0,0,"KEY 300   N.2");
+	  float v=-1; int ok;
+	  ok=udsDecodeReply(&single_uds_params_array[117],B(5,0x62,0x09,0x1B,0x30,0xD4,0,0),8,&v)==1 && v>12.49f && v<12.51f; //short reply in one frame
+	  ok=ok && udsDecodeReply(&single_uds_params_array[117],B(0x10,0x0B,0x62,0x09,0x1C,0x30,0xD4,0x11),8,&v)==0; //another DID
+	  ok=ok && udsDecodeReply(&single_uds_params_array[115],B(0x10,0x0B,0x62,0x20,0x05,0xA2,0,0),8,&v)==0; //no first frame for a record without the flag
+	  ok=ok && udsDecodeReply(&single_uds_params_array[118],B(0x21,0x03,0x04,0x05,0x06,0x07,0x08,0),8,&v)==0; //consecutive frame
+	  ok=ok && udsDecodeReply(&single_uds_params_array[117],B(3,0x7F,0x22,0x31,0,0,0,0),8,&v)==0; //refusal
+	  if(!ok) fails++; printf("%s first frame replies: value taken, wrong DID, consecutive frame and refusal rejected\n",ok?"ok  ":"FAIL");
+	  uint8_t sh[240]; memset(sh,0,sizeof sh); sh[5]=1; shownParamsUpgrade(sh,SHOWN_PARAMS_MARK_80,0);
+	  ok=sh[5]==1 && sh[47]==0 && sh[79]==0 && sh[80]==1 && sh[87]==1; if(!ok) fails++; printf("%s upgrade from the 80 bit build: old choice kept, pages past 80 shown\n",ok?"ok  ":"FAIL");
+	  ok=SHOWN_PARAMS_MARK!=SHOWN_PARAMS_MARK_80 && SHOWN_PARAMS_MARK!=SHOWN_PARAMS_MARK_72 && total_pages_in_dashboard_menu_gasoline<=UDS_PAGES_MAX;
+	  if(!ok) fails++; printf("%s marks differ, pages fit\n",ok?"ok  ":"FAIL"); }
 	printf("fails=%d\n",fails); return fails;
 }

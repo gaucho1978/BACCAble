@@ -9,9 +9,9 @@
 	uint8_t total_pages_in_params_setup_dashboard_menu=0;
 
 	#ifdef LARGE_DISPLAY
-	uint8_t total_pages_in_dashboard_menu_gasoline=80; //as below, 4 pages of four or five values, idle and 80-120 pages
+	uint8_t total_pages_in_dashboard_menu_gasoline=84; //as below, 4 pages of four or five values
 	#else
-	uint8_t total_pages_in_dashboard_menu_gasoline=76; //47 upstream pages, 20 two or one value pages, 7 three value pages, idle and 80-120 pages
+	uint8_t total_pages_in_dashboard_menu_gasoline=80; //47 upstream pages, 20 two or one value pages, 7 three value pages, idle and 80-120 pages, 4 pages of other ECUs
 	#endif
 	uint8_t total_pages_in_dashboard_menu_diesel=57; //brake in show params 10/10/2026 - was 56
 	uint8_t currentParamElementSelection=0;
@@ -112,6 +112,11 @@
 					#endif
 					[PAGE_IDLE]={.name="IDLE $4.0f +-$3.0frpm",	.udsParamId={112,	113	}}, //idle rpm and its spread over 2 s, car standing
 					[PAGE_IDLE+1]={.name="80-120Km/h: $2.2fs",	.udsParamId={114,	114	}}, //time from 80 to 120 km/h
+					//DIDs and scales below come from the AlfaOBD tables, not checked on a car yet
+					[PAGE_IDLE+2]={.name="MAX RPM: $4.0f",		.udsParamId={115,	115	}}, //highest engine speed stored by the ECM
+					[PAGE_IDLE+3]={.name="FUEL: $3.0f%",			.udsParamId={116,	116	}}, //fuel level from the body computer
+					[PAGE_IDLE+4]={.name="DISC FL: $3.1f%",		.udsParamId={117,	117	}}, //front left brake disc value from the ABS
+					[PAGE_IDLE+5]={.name="KEY $5.0f N.$1.0f",	.udsParamId={118,	119	}}, //key fob signal strength and number of programmed keys
 					//
 //					{.name="RAM: $5.0fB",						.udsParamId={16,	16		}}, //Free RAM
 //									{.name={'T', 'Y', 'R', 'E', ' ', 'R', 'F', ':', ' ',},              .reqId=0x18DAC7F1,  .reqLen=4,  .reqData=SWAP_UINT32(0x022240B3),   .replyId=0x18DAF1C7,    .replyLen=1,    .replyOffset=4, .replyValOffset=-50,    .replyScale=1,              .replyScaleOffset=0,    .replyDecimalDigits=1,  .replyMeasurementUnit={0xB0,'C'}                        }, // LIMITE BYTE
@@ -313,6 +318,11 @@
 		[111]={.reqId=0x18DB33F1,	.reqLen=3,	.reqData=SWAP_UINT32(0x02014400),	.replyId=0x18DAF110,	.replyLen=2,	.replyOffset=0,	.replyFlags=UDS_REPLY_OBD,	.replyValOffset=0,	.replyScale=0.000030517578,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={' ',}	}, //111		OBD 44 commanded lambda
 		[112]={.reqId=0x24,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //112 engine rpm, for the idle page
 		[113]={.reqId=0x25,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //113 idle spread, +- rpm
+		[115]={.reqId=0x18DA10F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03222005),	.replyId=0x18DAF110,	.replyLen=1,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=40,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'r','p','m',}	}, //115 maximum engine overspeed reached
+		[116]={.reqId=0x18DA40F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322013B),	.replyId=0x18DAF140,	.replyLen=1,	.replyOffset=0,	.replyFlags=0,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={'%',}	}, //116 fuel level, body computer
+		[117]={.reqId=0x18DA28F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x0322091B),	.replyId=0x18DAF128,	.replyLen=2,	.replyOffset=0,	.replyFlags=UDS_REPLY_FF,	.replyValOffset=0,	.replyScale=0.001,	.replyScaleOffset=0,	.replyDecimalDigits=1,	.replyMeasurementUnit={'%',}	}, //117 front left disc, ABS
+		[118]={.reqId=0x18DAC7F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03220102),	.replyId=0x18DAF1C7,	.replyLen=2,	.replyOffset=0,	.replyFlags=UDS_REPLY_FF,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={0,}	}, //118 key fob signal strength, RF hub
+		[119]={.reqId=0x18DAC7F1,	.reqLen=4,	.reqData=SWAP_UINT32(0x03220102),	.replyId=0x18DAF1C7,	.replyLen=1,	.replyOffset=2,	.replyFlags=UDS_REPLY_FF,	.replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=0,	.replyMeasurementUnit={0,}	}, //119 number of programmed keys, RF hub
 		[114]={.reqId=0x26,	.reqLen=4,	.reqData=SWAP_UINT32(0x00000000),	.replyId=0x00000000,	.replyLen=2,	.replyOffset=0, .replyValOffset=0,	.replyScale=1,	.replyScaleOffset=0,	.replyDecimalDigits=2,	.replyMeasurementUnit={'s',}	}, //114 time 80-120 km/h
 	
 	};
@@ -355,8 +365,14 @@
 			if(dlc<3+p->replyOffset+p->replyLen || rx[0]>7 || rx[0]<2+p->replyOffset+p->replyLen) return 0;
 			if(rx[1]!=0x41 || rx[2]!=req[2]) return 0;
 		}else{
-			if(dlc<4+p->replyOffset+p->replyLen) return 0;
-			if(rx[1]!=0x62 || rx[2]!=req[2] || rx[3]!=req[3]) return 0;
+			if((p->replyFlags & UDS_REPLY_FF) && (rx[0]&0xF0)==0x10){ //first frame of a long reply: 10 len 62 DID DID d0 d1 d2
+				if(dlc<8 || p->replyOffset+p->replyLen>3) return 0;
+				if(rx[2]!=0x62 || rx[3]!=req[2] || rx[4]!=req[3]) return 0;
+				first=5;
+			}else{
+				if(dlc<4+p->replyOffset+p->replyLen) return 0;
+				if(rx[1]!=0x62 || rx[2]!=req[2] || rx[3]!=req[3]) return 0;
+			}
 		}
 		uint32_t raw=0;
 		for(uint8_t i=0;i<n;i++) raw |= ((uint32_t)rx[first+p->replyOffset+i]) << (8*(n-1-i));
@@ -400,6 +416,7 @@
 		if(mark==SHOWN_PARAMS_MARK) return;
 		uint8_t first=isDiesel ? UPSTREAM_PAGES_DIESEL : UPSTREAM_PAGES_GASOLINE;
 		if(mark==SHOWN_PARAMS_MARK_72) first=THREE_VALUE_PAGES_FIRST; //the earlier bits are the driver's choice
+		if(mark==SHOWN_PARAMS_MARK_80) first=PAGES_STORED_80; //that build stored 80 bits: the pages past them are new
 		for(uint8_t i=first; i<UDS_PAGES_MAX; i++){
 			shown[i]=(i>=OBD_PAGES_FIRST && i<=OBD_PAGES_LAST) ? 0 : 1;
 		}
