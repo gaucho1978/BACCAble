@@ -38,7 +38,7 @@ class Sim:
         self.t = 0; self.line_len = line_len; self.ecu_delay = ecu_delay; self.quiet = quiet
         self.b = {n: Board(os.path.join(out_dir, n), os.path.join(flash_dir, n + '.flash') if flash_dir else None) for n in ('C1', 'C2', 'BH')}
         self.inq = {n: collections.defaultdict(list) for n in self.b}   # time -> events
-        self.button = 0x10; self.rpm = 800; self.value = 0x40
+        self.button = 0x10; self.rpm = 800; self.speed = 0; self.value = 0x40
         self.lines = []            # (time, text) for every line BH finished writing
         self.frames = []           # (time, index) of 0x090 frames
         self.cur = {}
@@ -55,6 +55,9 @@ class Sim:
         if t % 10 == 0:   # rpm
             v = self.rpm * 4
             self.can_to('C1', 0xFC, [(v >> 8) & 0xFF, v & 0xFC, 0, 0, 0, 0, 0, 0])
+        if t % 10 == 3:   # vehicle speed, 1/16 km/h in 13 bits
+            v = int(self.speed * 16) & 0x1FFF
+            self.can_to('C1', 0x101, [(v >> 11) & 0x03, (v >> 3) & 0xFF, (v << 5) & 0xE0])
         if t % 40 == 5:   # steering wheel buttons
             self.can_to('C1', 0x2FA, [self.button, 0, 0])
     def on_c1_can(self, cid, ext, data):

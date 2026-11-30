@@ -53,6 +53,19 @@ Press RES to change an entry.
 
 The drive style pages, `Auto Scroll` and `Cold Alarm` are written to flash when the engine is not running. This write changes only those settings: Setup menu changes still need `SAVE&EXIT`.
 
+## Menu order, groups and jumps
+
+The rows keep their numbers in the code. `menu_nav.c` holds the order they are shown in and the group of each row.
+
+- Main menu order: `Show Parameters`, then `Hold Mode`, `Auto Scroll`, `DNA` page, `ECM DTC`, `Cold Alarm`, then the car functions (`Immobilizer`, the toggles, `Play Jingle`), the two setup menus, and last `Read Faults`, `Clear Faults`, `Save Log to File`, `Reset Statistics`.
+- Setup menu: `SAVE&EXIT`, then four groups. S screen (10 rows), D drive (14), C comfort (7), V service (5).
+- Strong press down goes to the first row of the next group. Strong press up goes to `Show Parameters` in the main menu and to `SAVE&EXIT` in the setup menu. The wheel button passes the light position first: that step is taken back before the jump.
+- On the parameter pages and in Params Setup the strong press goes to the next block (5, 4, 3, 2 values, one value), 10 rows at most. It used to move 10 rows.
+- With the 24 character line the last six characters show the position: `2/12` in the main menu, `S2/10` in the setup menu (group letter, row, rows of the group).
+- `SAVE&EXIT*` shows a star while a setup choice differs from what is stored.
+- `Clear Faults` and `Reset Statistics` ask for a second press: the first one shows `RES again=confirm` for 3 s.
+- `>>4WD DISABLED<<` is shown for 3 s when the drive is switched off, then for 1 s every 60 s (it was 1 s every 5 or 6 s). `4WD Note` in the setup menu selects 60 s, 5 s or once.
+
 ## Setup menu (all new functions are off by default)
 
 Changes are kept with `SAVE&EXIT`.
@@ -61,6 +74,7 @@ Changes are kept with `SAVE&EXIT`.
 |---|---|
 | `Warnings` | off, text, text and chime. Gates every warning |
 | `ECM Watch` | off, all, temperatures, faults |
+| `4WD Note` | how often `>>4WD DISABLED<<` returns: 60s (default), 5s, once |
 | `Screen Rate` | period of the dashboard line: 250 (default), 200, 350, 500 ms. Every value of the page is asked once per period. Not tested in the car |
 
 ### Warnings
@@ -109,7 +123,7 @@ Whether the instrument cluster accepts frames 20 ms apart and shows 24 character
 
 `hosttest/sim/run.sh` builds the real sources of the three boards for macOS with a fake hardware layer (`sim_hal.c`: time, CAN, the serial line between the chips, flash) and runs them in step, one millisecond at a time. `car.py` plays the car: rpm frames, steering wheel buttons, ECU replies after a set delay. It records every line BH writes with frames 0x090. Needs zsh, clang and python3.
 
-Checked this way: every parameter page, the main and setup menus in both directions, `Screen Rate` with SAVE&EXIT and a restart, ECUs that reply after 5 to 140 ms or not at all, `ECM Watch` next to the page requests, serial collisions. Measured with an ECU reply time of 15 ms, time from a value change in the ECU to the finished line:
+Checked this way: every parameter page, the main and setup menus in both directions, the group jumps, the star, the second press, the share of time taken by the 4WD note (21 % with 5 s, 3 % with 60 s), `Screen Rate` with SAVE&EXIT and a restart, ECUs that reply after 5 to 140 ms or not at all, `ECM Watch` next to the page requests, serial collisions. Measured with an ECU reply time of 15 ms, time from a value change in the ECU to the finished line:
 
 | Build | Line period | Longest gap | Delay, mean | Delay, worst |
 |---|---|---|---|---|
@@ -138,7 +152,7 @@ Three faults found by the simulation and fixed:
 
 ## Saved settings
 
-Slot 33 stays DNA Memory. Slot 34 is the jingle. New: 35 and 36 pages bound to drive styles, 37 auto scroll, 38 ECM watch, 39 cold alarm, 40 warnings, 41 screen rate. Blank flash and 0 mean the default. The last word of the page visibility area holds a mark (`0x6A32`).
+Slot 33 stays DNA Memory. Slot 34 is the jingle. New: 35 and 36 pages bound to drive styles, 37 auto scroll, 38 ECM watch, 39 cold alarm, 40 warnings, 41 screen rate, 42 4WD note. Blank flash and 0 mean the default. The last word of the page visibility area holds a mark (`0x6A32`).
 
 ## Tests
 

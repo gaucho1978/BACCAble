@@ -54,7 +54,7 @@
 	#define OBD_PAGES_FIRST 61				//gasoline pages that send OBD functional requests: hidden until enabled
 	#define OBD_PAGES_LAST 64
 	void shownParamsUpgrade(uint8_t *shown, uint16_t mark, uint8_t isDiesel);
-	#define SETTINGS_SLOTS 41
+	#define SETTINGS_SLOTS 42
 	extern const char * const threeValuePageLabels[COMBINED_PAGE_LABELS];
 	uint8_t mergeMainMenuSlots(uint16_t *slots, uint16_t dnaND, uint16_t dnaAR, uint8_t autoScroll, uint8_t cold);	//1: something changed
 	#define UDS_REPLY_OBD 0x02 //OBD mode 01 request (02 01 PID), reply is 41 PID data: data start at byte 3

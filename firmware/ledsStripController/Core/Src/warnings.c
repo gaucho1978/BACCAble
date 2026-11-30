@@ -179,3 +179,15 @@ uint8_t autoScrollDue(uint32_t now, uint8_t mode, uint8_t allowed, uint8_t curre
 	since=now;
 	return 1;
 }
+
+//>>4WD DISABLED<< note. mode 0: 3 s when the drive is switched off, then 1 s every 60 s. 1: then 1 s every 5 s. 2: only the 3 s.
+uint8_t fourWdOverlay(uint32_t now, uint8_t disabled, uint8_t mode){
+	static uint8_t was; static uint32_t start, last;
+	if(!disabled){ was=0; return 0; }
+	if(!was){ was=1; start=now; last=now; return 1; }
+	if(now-start<FOURWD_FIRST_MS) return 1;
+	if(mode==2) return 0;
+	uint32_t period=(mode==1) ? FOURWD_PERIOD_SHORT_MS : FOURWD_PERIOD_MS;
+	if(now-last>=period) last=now;
+	return (now-last<WARN_SHOW_MS && last!=start) ? 1 : 0;
+}

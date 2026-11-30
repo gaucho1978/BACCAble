@@ -8,6 +8,49 @@
 #include "debug.h"
 #include "processingMessage0x000002FA.h"
 
+#if defined(C1baccable)
+//1 when a setup menu choice differs from what is stored: SAVE&EXIT writes, and shows a star until then
+uint8_t setupMenuDirty(void){
+	return (((uint16_t)function_smart_disable_start_stop_enabled	!= readFromFlash(2)) 	|| //S&S enable status
+												((uint16_t)function_led_strip_controller_enabled		!= readFromFlash(3)) 	|| //LED_STRIP_CONTROLLER_ENABLED
+												((uint16_t)function_shift_indicator_enabled				!= readFromFlash(4)) 	|| //SHIFT_INDICATOR_ENABLED
+												((uint16_t)shift_threshold								!= readFromFlash(5))	|| //SHIFT_THRESHOLD
+												((uint16_t)function_ipc_my23_is_installed				!= readFromFlash(6))	|| //IPC_MY23_IS_INSTALLED
+												((uint16_t)function_route_msg_enabled					!= readFromFlash(7))	|| //ROUTE_MSG
+												((uint16_t)function_dyno_mode_master_enabled			!= readFromFlash(8))	|| //DYNO_MODE_MASTER
+												((uint16_t)function_acc_virtual_pad_enabled				!= readFromFlash(9))	|| //ACC_VIRTUAL_PAD
+												((uint16_t)function_front_brake_forcer_master			!= readFromFlash(10))	|| //FRONT_BRAKE_FORCER_MASTER
+												((uint16_t)function_4wd_disabler_enabled				!= readFromFlash(11))	|| //_4WD_DISABLER
+												((uint16_t)function_remote_start_Enabled				!= readFromFlash(12))	|| //REMOTE_START_ENABLED
+												((uint16_t)function_clear_faults_enabled				!= readFromFlash(13))	|| //CLEAR_FAULTS_ENABLED
+												((uint16_t)function_esc_tc_customizator_enabled			!= readFromFlash(14))	|| //ESC_TC_CUSTOMIZATOR_MASTER
+												((uint16_t)function_read_faults_enabled					!= readFromFlash(15))	|| //READ_FAULTS_ENABLED
+												((uint16_t)function_is_diesel_enabled					!= readFromFlash(16))	|| //IS_DIESEL
+												((uint16_t)function_regeneration_alert_enabled			!= readFromFlash(17))	|| //REGENERATION_ALERT_ENABLED
+												((uint16_t)launch_torque_threshold						!= readFromFlash(18))	|| //LAUNCH_ASSIST_THRESHOLD
+												((uint16_t)function_seatbelt_alarm_enabled				!= readFromFlash(19))	|| //SEATBELT_ALARM_DISABLED
+												((uint16_t)function_pedal_booster_enabled				!= readFromFlash(20))	|| //PEDAL_BOOSTER_ENABLED
+												((uint16_t)function_disable_odometer_blink				!= readFromFlash(21))	|| //DISABLE_ODOMETER_BLINK
+												((uint16_t)function_show_race_mask						!= readFromFlash(22))	|| //SHOW_RACE_MASK
+												((uint16_t)function_park_mirror							!= readFromFlash(23))	|| //PARK_MIRROR
+												((uint16_t)function_acc_autostart						!= readFromFlash(24))	|| //ACC_AUTOSTART
+												((uint16_t)function_close_windows_with_door_lock		!= readFromFlash(25))	|| //CLOSE_WINDOWS
+												((uint16_t)function_open_windows_with_door_lock			!= readFromFlash(26))	|| //OPEN_WINDOWS
+												((uint16_t)HAS_function_enabled							!= readFromFlash(27))	|| //HAS_VIRTUAL_PAD
+												((uint16_t)QV_exhaust_flap_function_enabled				!= readFromFlash(28))	|| //QV_EXHAUST_FLAP_FUNCTION_ENABLED
+												((uint16_t)(uint8_t)pedal_map_power						!= readFromFlash(29))	|| //PEDAL_MAP_POWER
+												((uint16_t)parkSensorsMuteFunctionEnabled				!= readFromFlash(30))	|| //FRONT_PARK_MUTE
+												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
+												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
+												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
+												((uint16_t)warnMode										!= readFromFlash(40))	||
+												((uint16_t)screenRefreshMode							!= readFromFlash(41))	||
+												((uint16_t)fourWdNoteMode								!= readFromFlash(42))	||
+												((uint16_t)giuliaWatchMode != readFromFlash(38)) || ((uint16_t)giuliaColdMode != readFromFlash(39))	||
+												((uint16_t)function_jingle_enabled						!= readFromFlash(34))) ? 1 : 0;
+}
+#endif
+
 void processingMessage0x000002FA(){
 	// Button is pressed on left area of the wheel
 	// These Buttons are detected only if the main panel of the car is on.
@@ -98,46 +141,7 @@ void processingMessage0x000002FA(){
 						if(commandsMenuEnabled){
 							switch(dashboard_menu_indent_level){
 								case 0: //main menu
-									main_dashboardPageIndex+= 1; //set next page
-
-									if(function_read_faults_enabled==0){
-										if(main_dashboardPageIndex==2) main_dashboardPageIndex++;
-									}
-
-
-									if(function_clear_faults_enabled==0){
-										if(main_dashboardPageIndex==3) main_dashboardPageIndex++;
-									}
-
-									if(function_dyno_mode_master_enabled==0){
-										if(main_dashboardPageIndex==5) main_dashboardPageIndex++;
-									}
-
-									if(function_esc_tc_customizator_enabled==0){
-										if(main_dashboardPageIndex==6) main_dashboardPageIndex++;
-									}
-									if(function_front_brake_forcer_master==0){
-										if(main_dashboardPageIndex==7) main_dashboardPageIndex++;
-									}
-
-									if(function_4wd_disabler_enabled==0){
-										if(main_dashboardPageIndex==8) main_dashboardPageIndex++;
-									}
-
-									if(HAS_function_enabled==0){
-										if(main_dashboardPageIndex==11) main_dashboardPageIndex++;
-									}
-
-									if(QV_exhaust_flap_function_enabled==0){
-										if(main_dashboardPageIndex==12) main_dashboardPageIndex++;
-									}
-
-									if(function_is_diesel_enabled==1 && main_dashboardPageIndex==18) main_dashboardPageIndex+=2; //watchdog rows: gasoline only
-									if(function_jingle_enabled==0){ //jingle 28/11/2026
-										if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
-									}
-
-									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
+									main_dashboardPageIndex=mainMenuMove(main_dashboardPageIndex, 1); //order, groups and hidden rows: menu_nav.h
 									//onboardLed_blue_on();
 									sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
 									break;
@@ -150,13 +154,7 @@ void processingMessage0x000002FA(){
 										sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 									}
 									if(main_dashboardPageIndex==9){ //we are in setup menu
-										setup_dashboardPageIndex+=1;//set next page
-										//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex++; //future growth
-
-										//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex++; //future growth
-
-										if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=0; // make a rotative menu
-
+										setup_dashboardPageIndex=setupMenuMove(setup_dashboardPageIndex, 1); //order and groups: menu_nav.h
 										//onboardLed_blue_on();
 										sendSetupDashboardPageToSlaveBaccable(); //send
 									}
@@ -182,62 +180,24 @@ void processingMessage0x000002FA(){
 							if(commandsMenuEnabled){
 								switch(dashboard_menu_indent_level){
 									case 0: //main menu
-										main_dashboardPageIndex+= 1; //set next page
-										if(function_read_faults_enabled==0){
-											if(main_dashboardPageIndex==2) main_dashboardPageIndex++;
-										}
-										if(function_clear_faults_enabled==0){
-											if(main_dashboardPageIndex==3) main_dashboardPageIndex++;
-										}
-
-										if(function_dyno_mode_master_enabled==0){
-											if(main_dashboardPageIndex==5) main_dashboardPageIndex++;
-										}
-										if(function_esc_tc_customizator_enabled==0){
-											if(main_dashboardPageIndex==6) main_dashboardPageIndex++;
-										}
-										if(function_front_brake_forcer_master==0){
-											if(main_dashboardPageIndex==7) main_dashboardPageIndex++;
-										}
-
-										if(function_4wd_disabler_enabled==0){
-											if(main_dashboardPageIndex==8) main_dashboardPageIndex++;
-										}
-
-										if(HAS_function_enabled==0){
-											if(main_dashboardPageIndex==11) main_dashboardPageIndex++;
-										}
-
-										if(QV_exhaust_flap_function_enabled==0){
-											if(main_dashboardPageIndex==12) main_dashboardPageIndex++;
-										}
-
-										if(function_is_diesel_enabled==1 && main_dashboardPageIndex==18) main_dashboardPageIndex+=2; //watchdog rows: gasoline only
-										if(function_jingle_enabled==0){ //jingle 28/11/2026
-											if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
-										}
-
-										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
+										main_dashboardPageIndex=mainMenuMove(mainMenuMove(main_dashboardPageIndex,-1), NAV_NEXT_GROUP); //the strong press comes after a light one: that step is taken back first //order, groups and hidden rows: menu_nav.h
 										//onboardLed_blue_on();
 										sendMainDashboardPageToSlaveBaccable();//send dashboard page to BH
 										break;
 									case 1:
 										if(main_dashboardPageIndex==1){ //we are in show params submenu
-											dashboardPageIndex=stepShownPage(dashboardPageIndex,10); //along the display order, hidden pages skipped
+											dashboardPageIndex=jumpShownPage(stepShownPage(dashboardPageIndex,-1),1); //the strong press comes after a light one: that step is taken back first //along the display order, hidden pages skipped
 												//onboardLed_blue_on();
 											resetPageValues();
 											sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 										}
 										if(main_dashboardPageIndex==9){ //we are in setup menu
-											setup_dashboardPageIndex+=10;//set next page
-											//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex++; //future growth
-											//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex++; //future growth
-											if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=0; // make a rotative menu
+											setup_dashboardPageIndex=setupMenuMove(setupMenuMove(setup_dashboardPageIndex,-1), NAV_NEXT_GROUP); //the strong press comes after a light one: that step is taken back first //order and groups: menu_nav.h
 											//onboardLed_blue_on();
 											sendSetupDashboardPageToSlaveBaccable(); //send
 										}
 										if(main_dashboardPageIndex==10){ //we are in params setup menu
-											params_setup_dashboardPageIndex=pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, 10);
+											params_setup_dashboardPageIndex=paramsMenuJump(pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, -1), 1); //the strong press comes after a light one: that step is taken back first
 											//onboardLed_blue_on();
 											sendParamsSetupDashboardPageToSlaveBaccable(); //send
 										}
@@ -260,44 +220,7 @@ void processingMessage0x000002FA(){
 						if(commandsMenuEnabled){
 							switch(dashboard_menu_indent_level){
 								case 0: //main menu
-									main_dashboardPageIndex-= 1; //set next page
-
-									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
-									if(function_is_diesel_enabled==1 && main_dashboardPageIndex==19) main_dashboardPageIndex=17; //watchdog rows: gasoline only
-
-									if(function_jingle_enabled==0){ //jingle 28/11/2026
-										if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
-									}
-
-									if(QV_exhaust_flap_function_enabled==0){
-										if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
-									}
-
-									if(HAS_function_enabled==0){
-										if(main_dashboardPageIndex==11) main_dashboardPageIndex--;
-									}
-
-
-									if(function_4wd_disabler_enabled==0){
-										if(main_dashboardPageIndex==8) main_dashboardPageIndex--;
-									}
-
-									if(function_front_brake_forcer_master==0){
-										if(main_dashboardPageIndex==7) main_dashboardPageIndex--;
-									}
-									if(function_esc_tc_customizator_enabled==0){
-										if(main_dashboardPageIndex==6) main_dashboardPageIndex--;
-									}
-									if(function_dyno_mode_master_enabled==0){
-										if(main_dashboardPageIndex==5) main_dashboardPageIndex--;
-									}
-
-									if(function_clear_faults_enabled==0){
-										if(main_dashboardPageIndex==3) main_dashboardPageIndex--;
-									}
-									if(function_read_faults_enabled==0){
-										if(main_dashboardPageIndex==2) main_dashboardPageIndex--;
-									}
+									main_dashboardPageIndex=mainMenuMove(main_dashboardPageIndex, -1); //order, groups and hidden rows: menu_nav.h
 									//onboardLed_blue_on();
 									sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
 									break;
@@ -309,11 +232,7 @@ void processingMessage0x000002FA(){
 										sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 									}
 									if(main_dashboardPageIndex==9){ //we are in setup menu
-										setup_dashboardPageIndex-=1;//set next page
-										//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex--; //future growth
-										//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex--; //future growth
-
-										if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=total_pages_in_setup_dashboard_menu-1; // make a rotative menu
+										setup_dashboardPageIndex=setupMenuMove(setup_dashboardPageIndex, -1); //order and groups: menu_nav.h
 										//onboardLed_blue_on();
 										sendSetupDashboardPageToSlaveBaccable(); //send
 									}
@@ -340,49 +259,13 @@ void processingMessage0x000002FA(){
 							if(commandsMenuEnabled){
 								switch(dashboard_menu_indent_level){
 									case 0: //main menu
-										main_dashboardPageIndex-= 1; //set next page
-										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
-										if(function_is_diesel_enabled==1 && main_dashboardPageIndex==19) main_dashboardPageIndex=17; //watchdog rows: gasoline only
-
-										if(function_jingle_enabled==0){ //jingle 28/11/2026
-											if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
-										}
-
-										if(QV_exhaust_flap_function_enabled==0){
-											if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
-										}
-
-										if(HAS_function_enabled==0){
-											if(main_dashboardPageIndex==11) main_dashboardPageIndex--;
-										}
-
-										if(function_4wd_disabler_enabled==0){
-											if(main_dashboardPageIndex==8) main_dashboardPageIndex--;
-										}
-										if(function_front_brake_forcer_master==0){
-											if(main_dashboardPageIndex==7) main_dashboardPageIndex--;
-										}
-										if(function_esc_tc_customizator_enabled==0){
-											if(main_dashboardPageIndex==6) main_dashboardPageIndex--;
-										}
-										if(function_dyno_mode_master_enabled==0){
-											if(main_dashboardPageIndex==5) main_dashboardPageIndex--;
-										}
-
-										if(main_dashboardPageIndex==4) main_dashboardPageIndex--;
-
-										if(function_clear_faults_enabled==0){
-											if(main_dashboardPageIndex==3) main_dashboardPageIndex--;
-										}
-										if(function_read_faults_enabled==0){
-											if(main_dashboardPageIndex==2) main_dashboardPageIndex--;
-										}
+										main_dashboardPageIndex=mainMenuMove(main_dashboardPageIndex, NAV_HOME); //order, groups and hidden rows: menu_nav.h
 										//onboardLed_blue_on();
 										sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
 										break;
 									case 1:
 										if(main_dashboardPageIndex==1){ //we are in show params submenu
-											dashboardPageIndex=stepShownPage(dashboardPageIndex,-10); //along the display order, hidden pages skipped
+											dashboardPageIndex=jumpShownPage(stepShownPage(dashboardPageIndex,1),-1); //the strong press comes after a light one: that step is taken back first //along the display order, hidden pages skipped
 
 
 											//onboardLed_blue_on();
@@ -390,15 +273,12 @@ void processingMessage0x000002FA(){
 											sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 										}
 										if(main_dashboardPageIndex==9){ //we are in setup menu
-											setup_dashboardPageIndex-=10;//set prev page
-											//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex--; //future growth
-											//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex--; //future growth
-											if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=0; // make a rotative menu
+											setup_dashboardPageIndex=setupMenuMove(setup_dashboardPageIndex, NAV_HOME); //order and groups: menu_nav.h
 											//onboardLed_blue_on();
 											sendSetupDashboardPageToSlaveBaccable(); //send
 										}
 										if(main_dashboardPageIndex==10){ //we are in params setup menu
-											params_setup_dashboardPageIndex=pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, -10);
+											params_setup_dashboardPageIndex=paramsMenuJump(pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, 1), -1); //the strong press comes after a light one: that step is taken back first
 											//onboardLed_blue_on();
 											sendParamsSetupDashboardPageToSlaveBaccable(); //send
 										}
@@ -436,7 +316,7 @@ void processingMessage0x000002FA(){
 									sendMainDashboardPageToSlaveBaccable(); // mostra WAIT
 									break;
 								case 3: //clear faults
-									clearFaultsRequest=255;
+									if(menuConfirm(3)) clearFaultsRequest=255; //second press within 3 s
 									break;
 								case 4: //Immo
 									// nothing to do
@@ -542,7 +422,7 @@ void processingMessage0x000002FA(){
 
 									break;
 								case 14: //reset statistics
-									resetStatisticsOnFlash();
+									if(menuConfirm(14)) resetStatisticsOnFlash(); //second press within 3 s
 									break;
 								case 18: //acknowledge the new faults
 									gw.dtcBase=gw.dtcCount; gw.active&=(uint8_t)~GW_AL_NEW_FAULT;
@@ -578,42 +458,7 @@ void processingMessage0x000002FA(){
 									switch(setup_dashboardPageIndex){
 										case 0: //{'S','A','V','E','&','E','X','I','T',},
 											//if some change occurred
-											if(	((uint16_t)function_smart_disable_start_stop_enabled	!= readFromFlash(2)) 	|| //S&S enable status
-												((uint16_t)function_led_strip_controller_enabled		!= readFromFlash(3)) 	|| //LED_STRIP_CONTROLLER_ENABLED
-												((uint16_t)function_shift_indicator_enabled				!= readFromFlash(4)) 	|| //SHIFT_INDICATOR_ENABLED
-												((uint16_t)shift_threshold								!= readFromFlash(5))	|| //SHIFT_THRESHOLD
-												((uint16_t)function_ipc_my23_is_installed				!= readFromFlash(6))	|| //IPC_MY23_IS_INSTALLED
-												((uint16_t)function_route_msg_enabled					!= readFromFlash(7))	|| //ROUTE_MSG
-												((uint16_t)function_dyno_mode_master_enabled			!= readFromFlash(8))	|| //DYNO_MODE_MASTER
-												((uint16_t)function_acc_virtual_pad_enabled				!= readFromFlash(9))	|| //ACC_VIRTUAL_PAD
-												((uint16_t)function_front_brake_forcer_master			!= readFromFlash(10))	|| //FRONT_BRAKE_FORCER_MASTER
-												((uint16_t)function_4wd_disabler_enabled				!= readFromFlash(11))	|| //_4WD_DISABLER
-												((uint16_t)function_remote_start_Enabled				!= readFromFlash(12))	|| //REMOTE_START_ENABLED
-												((uint16_t)function_clear_faults_enabled				!= readFromFlash(13))	|| //CLEAR_FAULTS_ENABLED
-												((uint16_t)function_esc_tc_customizator_enabled			!= readFromFlash(14))	|| //ESC_TC_CUSTOMIZATOR_MASTER
-												((uint16_t)function_read_faults_enabled					!= readFromFlash(15))	|| //READ_FAULTS_ENABLED
-												((uint16_t)function_is_diesel_enabled					!= readFromFlash(16))	|| //IS_DIESEL
-												((uint16_t)function_regeneration_alert_enabled			!= readFromFlash(17))	|| //REGENERATION_ALERT_ENABLED
-												((uint16_t)launch_torque_threshold						!= readFromFlash(18))	|| //LAUNCH_ASSIST_THRESHOLD
-												((uint16_t)function_seatbelt_alarm_enabled				!= readFromFlash(19))	|| //SEATBELT_ALARM_DISABLED
-												((uint16_t)function_pedal_booster_enabled				!= readFromFlash(20))	|| //PEDAL_BOOSTER_ENABLED
-												((uint16_t)function_disable_odometer_blink				!= readFromFlash(21))	|| //DISABLE_ODOMETER_BLINK
-												((uint16_t)function_show_race_mask						!= readFromFlash(22))	|| //SHOW_RACE_MASK
-												((uint16_t)function_park_mirror							!= readFromFlash(23))	|| //PARK_MIRROR
-												((uint16_t)function_acc_autostart						!= readFromFlash(24))	|| //ACC_AUTOSTART
-												((uint16_t)function_close_windows_with_door_lock		!= readFromFlash(25))	|| //CLOSE_WINDOWS
-												((uint16_t)function_open_windows_with_door_lock			!= readFromFlash(26))	|| //OPEN_WINDOWS
-												((uint16_t)HAS_function_enabled							!= readFromFlash(27))	|| //HAS_VIRTUAL_PAD
-												((uint16_t)QV_exhaust_flap_function_enabled				!= readFromFlash(28))	|| //QV_EXHAUST_FLAP_FUNCTION_ENABLED
-												((uint16_t)(uint8_t)pedal_map_power						!= readFromFlash(29))	|| //PEDAL_MAP_POWER
-												((uint16_t)parkSensorsMuteFunctionEnabled				!= readFromFlash(30))	|| //FRONT_PARK_MUTE
-												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
-												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
-												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
-												((uint16_t)warnMode										!= readFromFlash(40))	||
-												((uint16_t)screenRefreshMode							!= readFromFlash(41))	||
-												((uint16_t)giuliaWatchMode != readFromFlash(38)) || ((uint16_t)giuliaColdMode != readFromFlash(39))	||
-												((uint16_t)function_jingle_enabled						!= readFromFlash(34))	){ //JINGLE //jingle 28/11/2026
+											if(setupMenuDirty()){ //JINGLE //jingle 28/11/2026
 													//sniffer function 24/08/2026 - BEGIN
 													//the only setting here with a real hardware side effect (usb re-enumeration), so unlike every
 													//other setting above it is deliberately applied here, at save&exit, rather than immediately on
@@ -813,6 +658,9 @@ void processingMessage0x000002FA(){
 											break;
 										case 33: //ECM Watch: OFF, ALL, TEMP, DTC
 											giuliaWatchMode=(giuliaWatchMode+1)%4;
+											break;
+										case 36: //4WD Note: 60s, 5s, once
+											fourWdNoteMode=(fourWdNoteMode+1)%3;
 											break;
 										case 35: //Screen Rate: 250, 200, 350, 500 ms. applied at once, kept with SAVE&EXIT
 											screenRefreshMode=(screenRefreshMode+1)%4;

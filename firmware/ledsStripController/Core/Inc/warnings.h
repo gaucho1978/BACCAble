@@ -48,4 +48,8 @@ void    dnaPageSet(uint16_t *slotND, uint16_t *slotAR, uint8_t idx, uint8_t page
 uint8_t dnaPageDecide(uint32_t now, uint8_t mode384, uint16_t slotND, uint16_t slotAR, uint8_t totalPages);	//page to jump to, 0xFF none
 uint16_t autoScrollPeriodMs(uint8_t mode);			//0 off, 1 3 s, 2 5 s, 3 10 s
 uint8_t autoScrollDue(uint32_t now, uint8_t mode, uint8_t allowed, uint8_t currentPage);
+#define FOURWD_FIRST_MS			3000	//note shown when the drive is switched off
+#define FOURWD_PERIOD_MS		60000	//then 1 s every minute
+#define FOURWD_PERIOD_SHORT_MS	5000	//or every 5 s, as before
+uint8_t fourWdOverlay(uint32_t now, uint8_t disabled, uint8_t mode);	//1 while the note is to be shown
 #endif

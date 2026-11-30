@@ -27,6 +27,67 @@
 	uint8_t paramsSetupPage(uint8_t pos){
 		return pageMenuEntry(pageOrder, total_pages_in_params_setup_dashboard_menu, pageOrderCombined, pos);
 	}
+	//menu order, groups and jumps: see menu_nav.h
+	static uint8_t navVis[UDS_PAGES_MAX+2], navGrp[UDS_PAGES_MAX+2];
+	static uint8_t mainRowShown(uint8_t row){
+		switch(row){
+			case 2: return function_read_faults_enabled!=0;
+			case 3: return function_clear_faults_enabled!=0;
+			case 5: return function_dyno_mode_master_enabled!=0;
+			case 6: return function_esc_tc_customizator_enabled!=0;
+			case 7: return function_front_brake_forcer_master!=0;
+			case 8: return function_4wd_disabler_enabled!=0;
+			case 11: return HAS_function_enabled!=0;
+			case 12: return QV_exhaust_flap_function_enabled!=0;
+			case 16: return function_jingle_enabled!=0;
+			case 18: case 19: return function_is_diesel_enabled==0; //watchdog rows: gasoline only
+			default: return 1;
+		}
+	}
+	static uint8_t mainMenuVis(uint8_t row){
+		for(uint8_t i=0;i<MAIN_MENU_ROWS;i++) navVis[i]=mainRowShown(mainMenuOrder[i]);
+		return navFind(mainMenuOrder,MAIN_MENU_ROWS,row);
+	}
+	//delta 1, -1: next and previous row. NAV_NEXT_GROUP: first row of the next group. NAV_HOME: Show Parameters
+	uint8_t mainMenuMove(uint8_t row, int8_t delta){
+		uint8_t pos=mainMenuVis(row);
+		if(delta==NAV_HOME) return 1;
+		pos=(delta==NAV_NEXT_GROUP) ? navJump(mainMenuGroup,navVis,MAIN_MENU_ROWS,pos,1,MAIN_MENU_ROWS) : navStep(navVis,MAIN_MENU_ROWS,pos,delta);
+		return mainMenuOrder[pos];
+	}
+	//same for the setup menu, NAV_HOME is SAVE&EXIT
+	uint8_t setupMenuMove(uint8_t row, int8_t delta){
+		uint8_t pos=navFind(setupMenuOrder,SETUP_MENU_ROWS,row);
+		if(delta==NAV_HOME) return 0;
+		pos=(delta==NAV_NEXT_GROUP) ? navJump(setupMenuGroup,NULL,SETUP_MENU_ROWS,pos,1,SETUP_MENU_ROWS) : navStep(NULL,SETUP_MENU_ROWS,pos,delta);
+		return setupMenuOrder[pos];
+	}
+	//parameter pages: first shown page of the next block (5, 4, 3, 2 values, one value), 10 pages at most
+	uint8_t jumpShownPage(uint8_t cur, int8_t dir){
+		uint8_t n=total_pages_in_params_setup_dashboard_menu, pos=0;
+		for(uint8_t i=0;i<n;i++){
+			navVis[i]=shownParamsArray[pageOrder[i]]!=0;
+			navGrp[i]=pageValueCount(&uds_params_array[function_is_diesel_enabled][pageOrder[i]]);
+			if(pageOrder[i]==cur) pos=i;
+		}
+		return pageOrder[navJump(navGrp,navVis,n,pos,dir,10)];
+	}
+	//Params Setup list: same blocks, each SAVE & EXIT row is a block of its own
+	uint8_t paramsMenuJump(uint8_t pos, int8_t dir){
+		uint8_t n=(uint8_t)(total_pages_in_params_setup_dashboard_menu+2);
+		for(uint8_t i=0;i<n;i++){
+			uint8_t e=paramsSetupPage(i);
+			navGrp[i]=(e==PAGE_MENU_SAVE) ? (uint8_t)(100+i) : pageValueCount(&uds_params_array[function_is_diesel_enabled][e]);
+		}
+		return navJump(navGrp,NULL,n,pos,dir,10);
+	}
+	//Reset Statistics and Clear Faults ask for a second press within 3 s
+	static uint8_t confirmRow=0; static uint32_t confirmTime=0;
+	uint8_t menuConfirm(uint8_t row){
+		if(confirmRow==row && currentTime-confirmTime<3000){ confirmRow=0; return 1; }
+		confirmRow=row; confirmTime=currentTime;
+		return 0;
+	}
 	static uint8_t udsRoundLeft=0;	//requests still to send in this period, after the one in flight
 	//values the board already has cost no request. Returns the mask of the values that need one
 	static uint8_t refreshNativeValues(const uds_params_couple_element *page, uint8_t count){
@@ -127,6 +188,7 @@
 		dnaMemoryFunctionEnabled=(uint8_t)readFromFlash(33); //read again at every wake up, see dnaMemoryProcess() //DNA memory 18/10/2026
 		warnMode=(uint8_t)readFromFlash(40); //warnings, slot 34 belongs to the jingle
 		screenRefreshMode=(uint8_t)readFromFlash(41); //screen rate
+		fourWdNoteMode=(uint8_t)readFromFlash(42); //4WD note
 		dnaPagesND=readFromFlash(35); //page by drive style
 		dnaPagesAR=readFromFlash(36); //page by drive style
 		autoScrollMode=(uint8_t)readFromFlash(37); //auto scroll
@@ -1067,24 +1129,20 @@
 		// dashboard_main_menu_array: that array is persistent menu label storage, and many
 		// switch cases below only patch a few characters or none at all, so overwriting a
 		// whole row there would permanently corrupt that page's label after the overlay clears
-		if(function_4wd_disabler_enabled && _4wd_disabled > 0) { // 4wd constraint relax change 24/08/2026
-			if(currentTime - last_4wd_disabled_overlay_time >= 6000) { // 4wd constraint relax change 24/08/2026
-				last_4wd_disabled_overlay_time = currentTime; // 4wd constraint relax change 24/08/2026
-				show_4wd_disabled_overlay = 1; // 4wd constraint relax change 24/08/2026
-			} // 4wd constraint relax change 24/08/2026
-			if(show_4wd_disabled_overlay) { // 4wd constraint relax change 24/08/2026
-				if(currentTime - last_4wd_disabled_overlay_time > 1000) { // 4wd constraint relax change 24/08/2026
-					show_4wd_disabled_overlay = 0; // 1 sec elapsed. hide overlay // 4wd constraint relax change 24/08/2026
-				} // 4wd constraint relax change 24/08/2026
-				memset(&uartTxMsg[1], ' ', DASHBOARD_MESSAGE_MAX_LENGTH); // 4wd constraint relax change 24/08/2026
-				uint8_t msg[] = ">>4WD DISABLED<<"; // 4wd constraint relax change 24/08/2026
-				memcpy(&uartTxMsg[1], msg, 16); // 4wd constraint relax change 24/08/2026
-				addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE); // 4wd constraint relax change 24/08/2026
-				return; // 4wd constraint relax change 24/08/2026
-			} // 4wd constraint relax change 24/08/2026
-		} // 4wd constraint relax change 24/08/2026
+		if(fourWdOverlay(currentTime, function_4wd_disabler_enabled && _4wd_disabled>0, fourWdNoteMode)){ //3 s, then 1 s every minute
+			memset(&uartTxMsg[1], ' ', DASHBOARD_MESSAGE_MAX_LENGTH);
+			memcpy(&uartTxMsg[1], ">>4WD DISABLED<<", 16);
+			addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
+			return;
+		}
 
 		if(dashboard_menu_indent_level==0 && warnOverlay(currentTime,&uartTxMsg[1])){ //warning over the main menu
+			addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
+			return;
+		}
+		if(dashboard_menu_indent_level==0 && confirmRow && confirmRow==main_dashboardPageIndex && currentTime-confirmTime<3000){
+			memset(&uartTxMsg[1], ' ', DASHBOARD_MESSAGE_MAX_LENGTH);
+			memcpy(&uartTxMsg[1], "RES again=confirm", 17);
 			addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
 			return;
 		}
@@ -1391,6 +1449,13 @@
 				memcpy(&uartTxMsg[1], dashboard_main_menu_array[main_dashboardPageIndex],UART_BUFFER_SIZE-1);
 				break;
 		}
+		#if DASHBOARD_MESSAGE_MAX_LENGTH>=24
+			if(dashboard_menu_indent_level==0 && main_dashboardPageIndex!=0){ //position in the list, the title row is not counted
+				uint8_t idx, cnt, pos=mainMenuVis(main_dashboardPageIndex);
+				navPosition(NULL,navVis,MAIN_MENU_ROWS,pos,&idx,&cnt);
+				if(idx>1) navTail(&uartTxMsg[19],' ',(uint8_t)(idx-1),(uint8_t)(cnt-1));
+			}
+		#endif
 
 
 
@@ -1678,6 +1743,9 @@
 			case 33: //"ECM Watch: ALL"
 				memcpy(&dashboard_setup_menu_array[33][11], giuliaWatchMode==1 ? "ALL " : (giuliaWatchMode==2 ? "TEMP" : (giuliaWatchMode==3 ? "DTC " : "OFF ")), 4);
 				break;
+			case 36: //"4WD Note 60s"
+				memcpy(&dashboard_setup_menu_array[36][9], fourWdNoteMode==1 ? "5s  " : (fourWdNoteMode==2 ? "once" : "60s "), 4);
+				break;
 			case 35: //"Screen Rate 250ms"
 				dashboard_setup_menu_array[35][12]=(uint8_t)('0'+screenRefreshPeriodMs(screenRefreshMode)/100);
 				dashboard_setup_menu_array[35][13]=(uint8_t)('0'+(screenRefreshPeriodMs(screenRefreshMode)/10)%10);
@@ -1702,7 +1770,15 @@
 				break;
 		}
 
+		if(setup_dashboardPageIndex==0) dashboard_setup_menu_array[0][9]=setupMenuDirty() ? '*' : ' '; //changes not saved yet
 		memcpy(&uartTxMsg[1], &dashboard_setup_menu_array[setup_dashboardPageIndex],UART_BUFFER_SIZE-1);
+		#if DASHBOARD_MESSAGE_MAX_LENGTH>=24
+			if(setup_dashboardPageIndex!=0){ //group letter and position inside the group
+				uint8_t idx, cnt, pos=navFind(setupMenuOrder,SETUP_MENU_ROWS,setup_dashboardPageIndex);
+				navPosition(setupMenuGroup,NULL,SETUP_MENU_ROWS,pos,&idx,&cnt);
+				navTail(&uartTxMsg[19],setupGroupLetter[setupMenuGroup[pos]],idx,cnt);
+			}
+		#endif
 		//send to slave baccable
 		addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
 
@@ -1773,22 +1849,12 @@
 		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
 
 		// 4WD disabled overlay management // 4wd constraint relax change 24/08/2026
-		if(function_4wd_disabler_enabled && _4wd_disabled > 0) { // 4wd constraint relax change 24/08/2026
-			if(currentTime - last_4wd_disabled_overlay_time >= 5000) { // 4wd constraint relax change 24/08/2026
-				last_4wd_disabled_overlay_time = currentTime; // 4wd constraint relax change 24/08/2026
-				show_4wd_disabled_overlay = 1; // 4wd constraint relax change 24/08/2026
-			} // 4wd constraint relax change 24/08/2026
-			if(show_4wd_disabled_overlay) { // 4wd constraint relax change 24/08/2026
-				if(currentTime - last_4wd_disabled_overlay_time > 1000) { // 4wd constraint relax change 24/08/2026
-					show_4wd_disabled_overlay = 0; // 1 sec elapsed. hide overlay // 4wd constraint relax change 24/08/2026
-				} // 4wd constraint relax change 24/08/2026
-				memset(&uartTxMsg[1], ' ', DASHBOARD_MESSAGE_MAX_LENGTH); // 4wd constraint relax change 24/08/2026
-				uint8_t msg[] = ">>4WD DISABLED<<"; // 4wd constraint relax change 24/08/2026
-				memcpy(&uartTxMsg[1], msg, 16); // 4wd constraint relax change 24/08/2026
-				addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE); // 4wd constraint relax change 24/08/2026
-				return; // 4wd constraint relax change 24/08/2026
-			} // 4wd constraint relax change 24/08/2026
-		} // 4wd constraint relax change 24/08/2026
+		if(fourWdOverlay(currentTime, function_4wd_disabler_enabled && _4wd_disabled>0, fourWdNoteMode)){ //3 s, then 1 s every minute
+			memset(&uartTxMsg[1], ' ', DASHBOARD_MESSAGE_MAX_LENGTH);
+			memcpy(&uartTxMsg[1], ">>4WD DISABLED<<", 16);
+			addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
+			return;
+		}
 
 		if(warnOverlay(currentTime,&uartTxMsg[1])){ //warning over the parameters page
 			addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
@@ -2091,8 +2157,8 @@
 		// and we shall erase entire page before write. one page size is FLASH_PAGE_SIZE (2048 bytes in st32F072)
 		//it seems that stm32F072 supports only writing 2byte words
 		//write parameter
-		uint8_t paramsNumber=41; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //slots 34..40 added - was 33 //jingle 28/11/2026
-		uint16_t params[41] = {
+		uint8_t paramsNumber=42; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //slots 34..40 added - was 33 //jingle 28/11/2026
+		uint16_t params[42] = {
 		  immobilizerEnabled,
 		  function_smart_disable_start_stop_enabled,
 		  function_led_strip_controller_enabled,
@@ -2133,6 +2199,7 @@
 		  [37]=giuliaWatchMode, [38]=giuliaColdMode, //slots 38, 39
 		  [39]=warnMode,  //slot 40 //warnings
 		  [40]=screenRefreshMode,  //slot 41 //screen rate
+		  [41]=fourWdNoteMode,  //slot 42 //4WD note
 		};
 
 		return writeSettingsPage(params, paramsNumber);
@@ -2615,6 +2682,9 @@
 				break;
 			case 38: case 39: //blank flash and 0 both mean the default
 				if(tmpParam>3) return 0;
+				break;
+			case 42: //4WD note: 0..2, blank flash means every 60 s
+				if(tmpParam>2) return 0;
 				break;
 			case 41: //screen rate: 0..3, blank flash means 250 ms
 				if(tmpParam>3) return 0;

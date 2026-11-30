@@ -99,5 +99,13 @@ int main(void){
 	// driver strings
 	{ const char *s[]={"OIL COLD: EASY RPM","OIL PRESSURE LOW","DNA N: not bound","Auto Scroll OFF","Auto Scroll 10s","O  Warnings +Chime"}; int fit=1;
 	  for(int i=0;i<6;i++){ printf("     %2d [%s]\n",(int)strlen(s[i]),s[i]); if(strlen(s[i])>18) fit=0; } CK(fit,"driver strings fit 18 chars"); }
+	{ uint32_t t=1000; int shown=0; //4WD note
+	  CK(fourWdOverlay(t,0,0)==0, "4WD note: nothing while the drive is on");
+	  for(uint32_t k=0;k<180000;k+=50) shown+=fourWdOverlay(t+k,1,0);
+	  CK(shown==(3000+2*1000)/50, "4WD note: 3 s at the start, then 1 s every 60 s"); fourWdOverlay(0,0,0);
+	  shown=0; for(uint32_t k=0;k<60000;k+=50) shown+=fourWdOverlay(t+k,1,1);
+	  CK(shown==(3000+11*1000)/50, "4WD note: mode 1 shows 1 s every 5 s"); fourWdOverlay(0,0,0);
+	  shown=0; for(uint32_t k=0;k<600000;k+=50) shown+=fourWdOverlay(t+k,1,2);
+	  CK(shown==3000/50, "4WD note: mode 2 shows only the first 3 s"); fourWdOverlay(0,0,0); }
 	printf("checks=%d fails=%d\n",checks,fails); return fails;
 }

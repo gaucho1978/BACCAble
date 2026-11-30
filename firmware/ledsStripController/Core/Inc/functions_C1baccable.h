@@ -8,6 +8,7 @@
 #ifndef INC_FUNCTIONS_C1BACCABLE_H_
 	#define INC_FUNCTIONS_C1BACCABLE_H_
 	#include "page_order.h"
+	#include "menu_nav.h"
 #include "globalVariables.h"
 	#include "functions_Common.h"
 
@@ -31,6 +32,12 @@
 	void buildLineWithFormat(const char* template, float values[PAGE_VALUES_MAX], const uint8_t paramId[PAGE_VALUES_MAX], char* result);
 	uint8_t removePatterns(char *str);
 	uint8_t udsPageBusy(void);
+	uint8_t mainMenuMove(uint8_t row, int8_t delta);
+	uint8_t setupMenuMove(uint8_t row, int8_t delta);
+	uint8_t jumpShownPage(uint8_t cur, int8_t dir);
+	uint8_t paramsMenuJump(uint8_t pos, int8_t dir);
+	uint8_t menuConfirm(uint8_t row);
+	uint8_t setupMenuDirty(void);
 	//with 24 characters the senders that fill only the first 18 would leave the end of the previous line
 	#if DASHBOARD_MESSAGE_MAX_LENGTH>18
 		#define UART_TX_CLEAR_TAIL() memset(&uartTxMsg[19],' ',DASHBOARD_MESSAGE_MAX_LENGTH-18)

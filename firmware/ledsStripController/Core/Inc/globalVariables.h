@@ -197,10 +197,11 @@
 		extern uint8_t dashboard_main_menu_array[21][DASHBOARD_MESSAGE_MAX_LENGTH];
 		extern uint8_t setup_dashboardPageIndex;
 		extern uint8_t total_pages_in_setup_dashboard_menu;
-		extern uint8_t dashboard_setup_menu_array[36][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //Warnings, ECM Watch - was [32] //jingle 28/11/2026 - was [33]
+		extern uint8_t dashboard_setup_menu_array[37][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //Warnings, ECM Watch - was [32] //jingle 28/11/2026 - was [33]
 		extern uint8_t settingsSaveRequested; //main menu choice waiting for a flash write
 		extern uint8_t warnMode; //warnings
 		extern uint8_t screenRefreshMode; //screen rate
+		extern uint8_t fourWdNoteMode; //4WD note
 		extern uint16_t dnaPagesND; //page by drive style
 		extern uint16_t dnaPagesAR; //page by drive style
 		extern uint8_t autoScrollMode; //auto scroll
