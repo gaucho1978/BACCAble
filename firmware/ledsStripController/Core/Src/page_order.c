@@ -51,3 +51,7 @@ uint8_t pageNextElement(uint8_t mask, uint8_t count, uint8_t cur){
 	}
 	return 0xFF;
 }
+
+uint16_t screenRefreshPeriodMs(uint8_t mode){
+	return mode==1 ? 200 : (mode==2 ? 350 : (mode==3 ? 500 : 250));
+}

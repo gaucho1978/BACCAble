@@ -122,6 +122,7 @@
 		elm327FunctionEnabled=(uint8_t)readFromFlash(32);
 		dnaMemoryFunctionEnabled=(uint8_t)readFromFlash(33); //read again at every wake up, see dnaMemoryProcess() //DNA memory 18/10/2026
 		warnMode=(uint8_t)readFromFlash(40); //warnings, slot 34 belongs to the jingle
+		screenRefreshMode=(uint8_t)readFromFlash(41); //screen rate
 		dnaPagesND=readFromFlash(35); //page by drive style
 		dnaPagesAR=readFromFlash(36); //page by drive style
 		autoScrollMode=(uint8_t)readFromFlash(37); //auto scroll
@@ -452,7 +453,7 @@
 		if(giuliaWatchMode==GW_MODE_OFF) return;
 		if(faultsStateMachine!=0xFF || clearFaultsRequest || elm327ActivationConfirmed) return; //another UDS user owns the engine ECU
 		uint32_t since=currentTime-last_sent_uds_parameter_request_Time;
-		const uint32_t period=TIMING__C1____DASHBOARD_PAGE_PERIOD_MS; //the screen period below
+		const uint32_t period=screenRefreshPeriodMs(screenRefreshMode); //the screen period below
 		if(since<GW_GUARD_MS || (since+GW_GUARD_MS>period && since<period+50)) return; //too close to the page request
 		if(udsPageBusy() && since<period-GW_GUARD_MS-20) return; //the page is still asking its values
 		uint8_t item=gwNextItem(&gw,currentTime,giuliaWatchMode);
@@ -879,7 +880,7 @@
 		giuliaWatchPeriodic(); //ECM watch
 		//send a parameter request each xx msec if dashboard menu shall be visible
 		//baccableDashboardMenuVisible=1; //force menu always on, just for debug
-		if((currentTime-last_sent_uds_parameter_request_Time>TIMING__C1____DASHBOARD_PAGE_PERIOD_MS) && baccableDashboardMenuVisible ){
+		if((currentTime-last_sent_uds_parameter_request_Time>screenRefreshPeriodMs(screenRefreshMode)) && baccableDashboardMenuVisible ){
 			last_sent_uds_parameter_request_Time=currentTime;
 
 
@@ -1669,6 +1670,10 @@
 			case 33: //"ECM Watch: ALL"
 				memcpy(&dashboard_setup_menu_array[33][11], giuliaWatchMode==1 ? "ALL " : (giuliaWatchMode==2 ? "TEMP" : (giuliaWatchMode==3 ? "DTC " : "OFF ")), 4);
 				break;
+			case 35: //"Screen Rate 250ms"
+				dashboard_setup_menu_array[35][12]=(uint8_t)('0'+screenRefreshPeriodMs(screenRefreshMode)/100);
+				dashboard_setup_menu_array[35][13]=(uint8_t)('0'+(screenRefreshPeriodMs(screenRefreshMode)/10)%10);
+				break;
 			case 34: //{'O',' ',' ','W','a','r','n','i','n','g','s'}, " +Chime" with value 2
 				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[!!warnMode];
 				memcpy(&dashboard_setup_menu_array[setup_dashboardPageIndex][11], warnMode==2 ? " +Chime" : "       ", 7);
@@ -2078,8 +2083,8 @@
 		// and we shall erase entire page before write. one page size is FLASH_PAGE_SIZE (2048 bytes in st32F072)
 		//it seems that stm32F072 supports only writing 2byte words
 		//write parameter
-		uint8_t paramsNumber=40; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //slots 34..40 added - was 33 //jingle 28/11/2026
-		uint16_t params[40] = {
+		uint8_t paramsNumber=41; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //slots 34..40 added - was 33 //jingle 28/11/2026
+		uint16_t params[41] = {
 		  immobilizerEnabled,
 		  function_smart_disable_start_stop_enabled,
 		  function_led_strip_controller_enabled,
@@ -2119,6 +2124,7 @@
 		  [36]=autoScrollMode,  //slot 37 //auto scroll
 		  [37]=giuliaWatchMode, [38]=giuliaColdMode, //slots 38, 39
 		  [39]=warnMode,  //slot 40 //warnings
+		  [40]=screenRefreshMode,  //slot 41 //screen rate
 		};
 
 		return writeSettingsPage(params, paramsNumber);
@@ -2600,6 +2606,9 @@
 				if(tmpParam>1) return 0; // flash non inizializzata: default disabilitato
 				break;
 			case 38: case 39: //blank flash and 0 both mean the default
+				if(tmpParam>3) return 0;
+				break;
+			case 41: //screen rate: 0..3, blank flash means 250 ms
 				if(tmpParam>3) return 0;
 				break;
 			case 40: //warnings: 0 off, 1 text, 2 text and chime. blank flash means off

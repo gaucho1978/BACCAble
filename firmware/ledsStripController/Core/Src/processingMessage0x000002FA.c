@@ -611,6 +611,7 @@ void processingMessage0x000002FA(){
 												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
 												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
 												((uint16_t)warnMode										!= readFromFlash(40))	||
+												((uint16_t)screenRefreshMode							!= readFromFlash(41))	||
 												((uint16_t)giuliaWatchMode != readFromFlash(38)) || ((uint16_t)giuliaColdMode != readFromFlash(39))	||
 												((uint16_t)function_jingle_enabled						!= readFromFlash(34))	){ //JINGLE //jingle 28/11/2026
 													//sniffer function 24/08/2026 - BEGIN
@@ -812,6 +813,9 @@ void processingMessage0x000002FA(){
 											break;
 										case 33: //ECM Watch: OFF, ALL, TEMP, DTC
 											giuliaWatchMode=(giuliaWatchMode+1)%4;
+											break;
+										case 35: //Screen Rate: 250, 200, 350, 500 ms. applied at once, kept with SAVE&EXIT
+											screenRefreshMode=(screenRefreshMode+1)%4;
 											break;
 										case 34: //Warnings: off, text, text and chime. One test chime when the chime is selected
 											warnMode=(warnMode+1)%3;

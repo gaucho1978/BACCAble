@@ -197,6 +197,8 @@ int main(void){
 	  uint8_t sh[240], back[240]; uint16_t w[30]={0}; memset(sh,0,sizeof sh); sh[58]=1; sh[66]=1;
 	  compress_to_uint16(sh,UDS_PAGES_MAX,w); decompress_from_uint16(w,30,back,240);
 	  int ok=back[58]==1 && back[66]==1 && back[61]==0 && w[29]==0; if(!ok) fails++; printf("%s visibility: all page bits are stored with either fuel\n",ok?"ok  ":"FAIL"); }
+	{ const uint16_t want[5]={250,200,350,500,250}; const uint8_t mode[5]={0,1,2,3,255}; int ok=1; for(int k=0;k<5;k++) ok&=(screenRefreshPeriodMs(mode[k])==want[k] && screenRefreshPeriodMs(mode[k])>=200);
+	  if(!ok) fails++; printf("%s screen rate: 250, 200, 350, 500 ms, unknown mode gives 250\n",ok?"ok  ":"FAIL"); }
 	{ uint16_t sl[SETTINGS_SLOTS]; for(int k=0;k<SETTINGS_SLOTS;k++) sl[k]=100+k; sl[34]=0xFFFF;
 	  int ok=mergeMainMenuSlots(sl,0x0201,0x0403,2,1)==1 && sl[34]==0x0201 && sl[35]==0x0403 && sl[36]==2 && sl[38]==1;
 	  for(int k=0;k<SETTINGS_SLOTS;k++) if(k!=34 && k!=35 && k!=36 && k!=38) ok&=(sl[k]==100+k);

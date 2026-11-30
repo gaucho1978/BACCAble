@@ -61,6 +61,7 @@ Changes are kept with `SAVE&EXIT`.
 |---|---|
 | `Warnings` | off, text, text and chime. Gates every warning |
 | `ECM Watch` | off, all, temperatures, faults |
+| `Screen Rate` | period of the dashboard line: 250 (default), 200, 350, 500 ms. Every value of the page is asked once per period. Not tested in the car |
 
 ### Warnings
 
@@ -81,11 +82,11 @@ Critical warnings are also shown with the dashboard menu hidden. The chime is re
 
 ## Refresh rate and 24 character line (not tested in the car)
 
-Three constants in `globalVariables.h` set how fast the line is refreshed:
+One setting and two constants in `globalVariables.h` set how fast the line is refreshed:
 
 | Constant | Before | Now |
 |---|---|---|
-| `TIMING__C1____DASHBOARD_PAGE_PERIOD_MS` | 500 | 250 |
+| Line period, `Screen Rate` in the setup menu (`screenRefreshPeriodMs` in `page_order.c`) | 500 | 250, also 200, 350, 500 |
 | `TIMING__C1____SERIAL_TIMEOUT_REPLY_MS` (C2 and BH reply within this time minus 50) | 250 | 120 |
 | `TIMING__BH____DASHBOARD_FRAME_PAUSE_MS` (pause between the frames 0x090 of one line) | 50 | 20 |
 
@@ -116,7 +117,7 @@ Whether the instrument cluster accepts frames 20 ms apart and shows 24 character
 
 ## Saved settings
 
-Slot 33 stays DNA Memory. Slot 34 is the jingle. New: 35 and 36 pages bound to drive styles, 37 auto scroll, 38 ECM watch, 39 cold alarm, 40 warnings. Blank flash and 0 mean the default. The last word of the page visibility area holds a mark (`0x6A32`).
+Slot 33 stays DNA Memory. Slot 34 is the jingle. New: 35 and 36 pages bound to drive styles, 37 auto scroll, 38 ECM watch, 39 cold alarm, 40 warnings, 41 screen rate. Blank flash and 0 mean the default. The last word of the page visibility area holds a mark (`0x6A32`).
 
 ## Tests
 

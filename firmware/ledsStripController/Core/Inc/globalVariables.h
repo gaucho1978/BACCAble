@@ -49,7 +49,6 @@
 	#define ABS_FAULTS_DTC_MAX	20	//ABS DTC kept by C2 (protocol in uart.h, FAULTS ABS PROTOCOL) //readFaults ABS 10/10/2026
 	#define ABS_FAULTS_REPLY_MSGS	3	//messages sent by C2 for each C2cmdAbsFaultsGet, 2 DTC each //readFaults ABS 10/10/2026
 	#define TIMING__C1____SERIAL_TIMEOUT_REPLY_MS										120		//msec, was 250. C2 and BH reply within this time minus 50: all three boards need the same value
-	#define TIMING__C1____DASHBOARD_PAGE_PERIOD_MS										250		//msec, was 500. One line and one request to the ECU per period
 	#ifndef TIMING__BH____DASHBOARD_FRAME_PAUSE_MS
 	#define TIMING__BH____DASHBOARD_FRAME_PAUSE_MS										20		//msec, was 50. Pause between the 6 frames of one line (0x090)
 	#endif
@@ -198,9 +197,10 @@
 		extern uint8_t dashboard_main_menu_array[21][DASHBOARD_MESSAGE_MAX_LENGTH];
 		extern uint8_t setup_dashboardPageIndex;
 		extern uint8_t total_pages_in_setup_dashboard_menu;
-		extern uint8_t dashboard_setup_menu_array[35][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //Warnings, ECM Watch - was [32] //jingle 28/11/2026 - was [33]
+		extern uint8_t dashboard_setup_menu_array[36][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //Warnings, ECM Watch - was [32] //jingle 28/11/2026 - was [33]
 		extern uint8_t settingsSaveRequested; //main menu choice waiting for a flash write
 		extern uint8_t warnMode; //warnings
+		extern uint8_t screenRefreshMode; //screen rate
 		extern uint16_t dnaPagesND; //page by drive style
 		extern uint16_t dnaPagesAR; //page by drive style
 		extern uint8_t autoScrollMode; //auto scroll

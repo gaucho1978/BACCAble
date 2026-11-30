@@ -119,7 +119,8 @@ const char *FW_VERSION=_FW_VERSION;
 	uint32_t fuelFlowTime=0;
 	uint8_t settingsSaveRequested=0; //a page erase stalls the cpu: it waits for the engine to stop
 	uint8_t maxHold_enabled=0; // 0=Hold OFF, 1=Max Hold, 2=Min Hold (RAM only, resets on power cycle)
-	uint8_t warnMode=0; //0=warnings off, 1=text, 2=text and chime. saved on flash (slot 34)
+	uint8_t warnMode=0; //0=warnings off, 1=text, 2=text and chime. saved on flash (slot 40)
+	uint8_t screenRefreshMode=0; //0=250ms, 1=200ms, 2=350ms, 3=500ms (the period before the change). saved on flash (slot 41)
 	uint16_t dnaPagesND=0; //page bound to Natural (low byte) and Dynamic (high byte), page+1, 0=none. slot 35
 	uint16_t dnaPagesAR=0; //same for All weather (low byte) and Race (high byte). slot 36
 	uint8_t autoScrollMode=0; //0=off, 1=3 s, 2=5 s, 3=10 s. slot 37
@@ -150,8 +151,8 @@ const char *FW_VERSION=_FW_VERSION;
 
 	};
 	uint8_t setup_dashboardPageIndex=0;
-	uint8_t total_pages_in_setup_dashboard_menu=35; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31 //jingle 28/11/2026 - was 32 //ECM Watch, Warnings - was 33
-	uint8_t dashboard_setup_menu_array[35][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32] //ECM Watch, Warnings - was [33]
+	uint8_t total_pages_in_setup_dashboard_menu=36; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31 //jingle 28/11/2026 - was 32 //ECM Watch, Warnings - was 33
+	uint8_t dashboard_setup_menu_array[36][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32] //ECM Watch, Warnings - was [33]
 			{'S','A','V','E','&','E','X','I','T',' ',' ',' ',' ',' ',' ',' ',' ',' '},
 			{'O',' ',' ','S','t','a','r','t','&','S','t','o','p',' ',' ',' ',' ',' '},
 			{'L','a','u','n','c','h','T','o','r','q','u','e',' ','1','0','0','N','m'},
@@ -187,6 +188,7 @@ const char *FW_VERSION=_FW_VERSION;
 			{'O',' ',' ','J','i','n','g','l','e',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, //jingle 28/11/2026 - "Jingle n Blip" when selected
 			{'E','C','M',' ','W','a','t','c','h',':',' ','O','F','F',' ',' ',' ',' '}, //index 33
 			{'O',' ',' ','W','a','r','n','i','n','g','s',' ',' ',' ',' ',' ',' ',' '}, //index 34
+			{'S','c','r','e','e','n',' ','R','a','t','e',' ','2','5','0','m','s',' '}, //index 35
 
 		};
 
