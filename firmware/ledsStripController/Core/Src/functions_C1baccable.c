@@ -1950,14 +1950,14 @@
 
 	        		switch(single_uds_params_array[paramId[which]].reqId){
 						case 0x17: //if Current gear request data - currentGear
-							if ((uint8_t)values[which]<11){
+							if (values[which]==values[which] && (uint8_t)values[which]<11){ //no value yet (NAN): '-'
 								result[i++] = gearArray[(uint8_t)values[which]];
 							}else{
 								result[i++] = '-';
 							}
 							break;
 						case 0x19:
-							if((uint8_t)values[which]>6) values[which]=7;
+							if(values[which]!=values[which] || (uint8_t)values[which]>6) values[which]=7; //NAN included
 							for (const char* q=dpfRegenEnumStrings[(uint8_t)values[which]]; *q && i<DASHBOARD_MESSAGE_MAX_LENGTH ; q++) result[i++] = *q;
 							break;
 
