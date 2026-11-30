@@ -37,6 +37,8 @@
 		}
 		return udsMask;
 	}
+	#define UDS_REPLY_WAIT_MS 150 //a reply later than this is counted as missing
+	static uint32_t udsRequestTime=0;
 	static void udsRequestElement(const uds_params_couple_element *page, uint8_t el){
 		currentParamElementSelection=el;
 		const uds_param_single_element *rec=&single_uds_params_array[page->udsParamId[el]];
@@ -49,8 +51,10 @@
 		}
 		can_tx(&uds_parameter_request_msg_header, uds_parameter_request_msg_data); //transmit the request
 		udsAwaitingReply=1;
+		udsRequestTime=currentTime;
 	}
 	uint8_t udsPageBusy(void){ return udsAwaitingReply || udsRoundLeft; }
+	static uint8_t udsReplyPending(void){ return udsAwaitingReply && currentTime-udsRequestTime<UDS_REPLY_WAIT_MS; }
 	//called when the value of the element in flight has been stored: asks the next requested value of the page at once,
 	//so all of them are refreshed in one period. The line is sent once, when the last one has arrived.
 	void udsReplyReceived(void){
@@ -455,7 +459,7 @@
 		uint32_t since=currentTime-last_sent_uds_parameter_request_Time;
 		const uint32_t period=screenRefreshPeriodMs(screenRefreshMode); //the screen period below
 		if(since<GW_GUARD_MS || (since+GW_GUARD_MS>period && since<period+50)) return; //too close to the page request
-		if(udsPageBusy() && since<period-GW_GUARD_MS-20) return; //the page is still asking its values
+		if(udsReplyPending()) return; //a reply for the page is on its way: no second request to the ECU on top of it
 		uint8_t item=gwNextItem(&gw,currentTime,giuliaWatchMode);
 		if(item==GW_ITEM_NONE) return;
 		static CAN_TxHeaderTypeDef h={.IDE=CAN_ID_EXT, .RTR=CAN_RTR_DATA, .ExtId=0x18DA10F1, .DLC=4};
@@ -899,6 +903,10 @@
 						uint8_t next=pageNextElement(udsMask, count, currentParamElementSelection);
 						if(next==0xFF){
 							sendDashboardPageToSlaveBaccable();  //Send params to BH board
+						}else if(udsAwaitingReply && currentTime-udsRequestTime<UDS_REPLY_WAIT_MS){
+							//a slow ECU: its reply is still on the way. The line shows what arrived, the round goes on
+							//when the reply comes, no second request is sent on top of the first.
+							sendDashboardPageToSlaveBaccable();
 						}else{
 							if(udsAwaitingReply) sendDashboardPageToSlaveBaccable(); //no reply: show what arrived
 							udsRoundLeft=0;

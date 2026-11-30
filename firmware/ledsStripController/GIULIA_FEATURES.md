@@ -105,6 +105,27 @@ With `-DLARGE_DISPLAY` (24 characters, all three boards) petrol gets four more p
 
 Whether the instrument cluster accepts frames 20 ms apart and shows 24 characters has not been checked in the car.
 
+## Simulation on a PC
+
+`hosttest/sim/run.sh` builds the real sources of the three boards for macOS with a fake hardware layer (`sim_hal.c`: time, CAN, the serial line between the chips, flash) and runs them in step, one millisecond at a time. `car.py` plays the car: rpm frames, steering wheel buttons, ECU replies after a set delay. It records every line BH writes with frames 0x090. Needs zsh, clang and python3.
+
+Checked this way: every parameter page, the main and setup menus in both directions, `Screen Rate` with SAVE&EXIT and a restart, ECUs that reply after 5 to 140 ms or not at all, `ECM Watch` next to the page requests, serial collisions. Measured with an ECU reply time of 15 ms, time from a value change in the ECU to the finished line:
+
+| Build | Line period | Longest gap | Delay, mean | Delay, worst |
+|---|---|---|---|---|
+| upstream V.3.10.5, 18 characters | 502 ms | 703 ms | 771 ms | 1413 ms |
+| branch, 18 characters | 251 ms | 251 ms | 259 ms | 402 ms |
+| branch, 24 characters | 251 ms | 251 ms | 316 ms | 438 ms |
+| branch, 24 characters, `Screen Rate` 200 | 201 ms | 242 ms | 298 ms | 435 ms |
+| branch, 24 characters, BH frame pause 30 ms | 248 ms | 248 ms | 508 ms | 704 ms |
+
+The simulation does not know how the instrument cluster reacts to frames 20 ms apart or to 24 characters: that needs the car.
+
+Three faults found by the simulation and fixed:
+- with 24 characters the menu rows were sent with six zero bytes at the end. They are sent as spaces now;
+- the requests for the status of C2 and BH took the serial slot of a dashboard line about twice a second, the line came 120 ms late. They are sent right after a line now, in the free half of the period;
+- with an ECU slower than about 60 ms a new request was sent before the reply to the previous one, by the page and by `ECM Watch`. Both wait for the reply now, up to 150 ms.
+
 ## Fixes
 
 - UDS values below zero are decoded as signed, they used to wrap.
