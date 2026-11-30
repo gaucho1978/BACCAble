@@ -116,7 +116,7 @@ Whether the instrument cluster accepts frames 20 ms apart and shows 24 character
 
 ## Saved settings
 
-Slot 33 stays DNA Memory. New: slot 34 warnings, 35 and 36 pages bound to drive styles, 37 auto scroll, 38 ECM watch, 39 cold alarm. Blank flash and 0 mean the default. The last word of the page visibility area holds a mark (`0x6A32`).
+Slot 33 stays DNA Memory. Slot 34 is the jingle. New: 35 and 36 pages bound to drive styles, 37 auto scroll, 38 ECM watch, 39 cold alarm, 40 warnings. Blank flash and 0 mean the default. The last word of the page visibility area holds a mark (`0x6A32`).
 
 ## Tests
 

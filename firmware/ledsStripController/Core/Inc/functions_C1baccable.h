@@ -19,6 +19,7 @@
 	void elm327UsbStartIfRequested(void);
 	void elm327CheckActivationTimeout(void);
 	void setSchizzaforteMap(uint8_t map);
+	void jingleStart(uint8_t blips); //jingle 28/11/2026
 	void C1baccablePeriodicCheck(void);
 	uint8_t mapCommandNotApplied(void);
 

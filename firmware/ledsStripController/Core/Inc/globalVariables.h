@@ -116,8 +116,34 @@
 		extern int8_t pedal_map_power; //pedal map amplification, between -10 and +10
 		extern uint8_t pedal_map_power_adapted; //adaptation depending on current map
 		extern uint32_t last_queued_serial_to_schizzaForte_msg_time;
-		extern uint8_t playMotorJingle; //position of the execution of the jingle. set to 255 to start execution
-		extern uint8_t jingleArray[255];
+		//jingle rhythm 28/11/2026 - BEGIN: each jingle is a list of beats. Every beat sends the accelerator level to
+		//schizzaForte at its start and 0% at its end (schizzaForte would otherwise keep the level for 500msec).
+		//Times are in msec. Two jingle messages are never closer than JINGLE_MIN_MSG_GAP_MS: a message due earlier is delayed.
+		//So a beat lasts at least JINGLE_MIN_MSG_GAP_MS, and two separate beats start at least 2*JINGLE_MIN_MSG_GAP_MS apart
+		//(level, then 0%, then the next level).
+		//Tune the rhythm here and rebuild: tempo, beat lengths and accelerator level.
+		#define JINGLE_MAX_BLIPS			5	//Jingle 1 Blip ... Jingle 5 Blip
+		#define JINGLE_MAX_BEATS			5	//beats in the longest jingle
+		#define JINGLE_MIN_MSG_GAP_MS		150	//minimum time between two messages sent to schizzaForte by the jingle
+		#define JINGLE_EIGHTH_MS			300	//one eighth note (croma): 300msec = 100 BPM (pa to pa). A quarter note (semiminima, pam to pam) is 2 eighths = 600msec
+		#define JINGLE_PA_MS				150	//short beat "pa": accelerator held for 150msec
+		#define JINGLE_PAM_MS				150	//long beat "pam": accelerator held for 150msec (it can grow up to 2*JINGLE_EIGHTH_MS-JINGLE_MIN_MSG_GAP_MS = 450msec)
+		#define JINGLE_ACCELERATOR_LEVEL	102	//accelerator level of the beats, 0-255 (102 = 40%)
+		typedef struct{
+			uint16_t startMs;		//beat start, msec from the jingle start
+			uint16_t durationMs;	//time the accelerator is held at the level
+			uint8_t  level;			//accelerator level 0-255
+		} jingleBeat_t;
+		extern uint8_t playMotorJingle; //1=jingle playing, 0=not playing
+		extern uint8_t jingleBlipsPlaying; //jingle being played: 1 to 5
+		extern uint8_t jingleBeatIndex; //beat being played
+		extern uint8_t jingleBeatOn; //1=accelerator level sent for the current beat, waiting to send 0%
+		extern uint32_t jingleStartTime; //moment the jingle started
+		extern uint32_t jingleLastMsgTime; //moment the last jingle message was queued
+		extern uint8_t function_jingle_enabled; //0=off, 1 to 5=selected jingle. saved on flash (slot 34)
+		extern const uint8_t jingleBeatsCount[JINGLE_MAX_BLIPS]; //number of beats of each jingle
+		extern const jingleBeat_t jingleBeats[JINGLE_MAX_BLIPS][JINGLE_MAX_BEATS];
+		//jingle rhythm 28/11/2026 - END
 
 		extern float chronometerElapsedTime_0_100_km_h; //stores time statistic in seconds
 		extern float chronometerElapsedTime_100_200_km_h; //stores time statistic in seconds
@@ -169,10 +195,10 @@
 		extern uint8_t dashboard_menu_indent_level;
 		extern uint8_t maxHold_enabled;
 		extern uint8_t dashboard_main_menu_array_len;
-		extern uint8_t dashboard_main_menu_array[20][DASHBOARD_MESSAGE_MAX_LENGTH];
+		extern uint8_t dashboard_main_menu_array[21][DASHBOARD_MESSAGE_MAX_LENGTH];
 		extern uint8_t setup_dashboardPageIndex;
 		extern uint8_t total_pages_in_setup_dashboard_menu;
-		extern uint8_t dashboard_setup_menu_array[34][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //Warnings, ECM Watch - was [32]
+		extern uint8_t dashboard_setup_menu_array[35][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //Warnings, ECM Watch - was [32] //jingle 28/11/2026 - was [33]
 		extern uint8_t settingsSaveRequested; //main menu choice waiting for a flash write
 		extern uint8_t warnMode; //warnings
 		extern uint16_t dnaPagesND; //page by drive style

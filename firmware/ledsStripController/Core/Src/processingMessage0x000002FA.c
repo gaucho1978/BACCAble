@@ -133,6 +133,10 @@ void processingMessage0x000002FA(){
 									}
 
 									if(function_is_diesel_enabled==1 && main_dashboardPageIndex==18) main_dashboardPageIndex+=2; //watchdog rows: gasoline only
+									if(function_jingle_enabled==0){ //jingle 28/11/2026
+										if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
+									}
+
 									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
 									//onboardLed_blue_on();
 									sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
@@ -209,6 +213,10 @@ void processingMessage0x000002FA(){
 										}
 
 										if(function_is_diesel_enabled==1 && main_dashboardPageIndex==18) main_dashboardPageIndex+=2; //watchdog rows: gasoline only
+										if(function_jingle_enabled==0){ //jingle 28/11/2026
+											if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
+										}
+
 										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
 										//onboardLed_blue_on();
 										sendMainDashboardPageToSlaveBaccable();//send dashboard page to BH
@@ -256,6 +264,10 @@ void processingMessage0x000002FA(){
 
 									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
 									if(function_is_diesel_enabled==1 && main_dashboardPageIndex==19) main_dashboardPageIndex=17; //watchdog rows: gasoline only
+
+									if(function_jingle_enabled==0){ //jingle 28/11/2026
+										if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
+									}
 
 									if(QV_exhaust_flap_function_enabled==0){
 										if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
@@ -331,6 +343,10 @@ void processingMessage0x000002FA(){
 										main_dashboardPageIndex-= 1; //set next page
 										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
 										if(function_is_diesel_enabled==1 && main_dashboardPageIndex==19) main_dashboardPageIndex=17; //watchdog rows: gasoline only
+
+										if(function_jingle_enabled==0){ //jingle 28/11/2026
+											if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
+										}
 
 										if(QV_exhaust_flap_function_enabled==0){
 											if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
@@ -542,12 +558,15 @@ void processingMessage0x000002FA(){
 										resetPageValues();
 									}
 									break;
-								case 16: //bind the parameters page in use to the drive style in use
+								case 20: //bind the parameters page in use to the drive style in use
 									dnaPageBindToggle();
 									break;
 								case 17: //auto scroll: OFF, 3 s, 5 s, 10 s
 									autoScrollMode=(autoScrollMode+1)%4;
 									settingsSaveRequested=1; //written with the engine stopped
+									break;
+								case 16: //PLAY JINGLE //jingle 28/11/2026
+									jingleStart(function_jingle_enabled); //only in Neutral or P
 									break;
 								default:
 									break;
@@ -591,8 +610,9 @@ void processingMessage0x000002FA(){
 												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
 												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
 												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
-												((uint16_t)warnMode										!= readFromFlash(34))	||
-												((uint16_t)giuliaWatchMode != readFromFlash(38)) || ((uint16_t)giuliaColdMode != readFromFlash(39))	){
+												((uint16_t)warnMode										!= readFromFlash(40))	||
+												((uint16_t)giuliaWatchMode != readFromFlash(38)) || ((uint16_t)giuliaColdMode != readFromFlash(39))	||
+												((uint16_t)function_jingle_enabled						!= readFromFlash(34))	){ //JINGLE //jingle 28/11/2026
 													//sniffer function 24/08/2026 - BEGIN
 													//the only setting here with a real hardware side effect (usb re-enumeration), so unlike every
 													//other setting above it is deliberately applied here, at save&exit, rather than immediately on
@@ -793,12 +813,17 @@ void processingMessage0x000002FA(){
 										case 33: //ECM Watch: OFF, ALL, TEMP, DTC
 											giuliaWatchMode=(giuliaWatchMode+1)%4;
 											break;
-										case 32: //Warnings: off, text, text and chime. One test chime when the chime is selected
+										case 34: //Warnings: off, text, text and chime. One test chime when the chime is selected
 											warnMode=(warnMode+1)%3;
 											if(warnMode==2){
 												uint8_t tmpArrChime[1]={BhBusChimeRequest};
 												addToUARTSendQueue(tmpArrChime, 1);
 											}
+											break;
+										case 32: //{'O',' ',' ','J','i','n','g','l','e'} //jingle 28/11/2026
+											function_jingle_enabled++;
+											if(function_jingle_enabled>JINGLE_MAX_BLIPS) function_jingle_enabled=0; //rotative selection 0=disabled, 1 to 5=number of blips
+											if(function_jingle_enabled) jingleStart(function_jingle_enabled); //play it at once (only in Neutral or P)
 											break;
 										default:
 											break;

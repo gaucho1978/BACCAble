@@ -121,11 +121,12 @@
 		//exclusive: the setup menu already clears one when the other is enabled, this is just the safety net.
 		elm327FunctionEnabled=(uint8_t)readFromFlash(32);
 		dnaMemoryFunctionEnabled=(uint8_t)readFromFlash(33); //read again at every wake up, see dnaMemoryProcess() //DNA memory 18/10/2026
-		warnMode=(uint8_t)readFromFlash(34); //warnings
+		warnMode=(uint8_t)readFromFlash(40); //warnings, slot 34 belongs to the jingle
 		dnaPagesND=readFromFlash(35); //page by drive style
 		dnaPagesAR=readFromFlash(36); //page by drive style
 		autoScrollMode=(uint8_t)readFromFlash(37); //auto scroll
 		giuliaWatchMode=(uint8_t)readFromFlash(38); giuliaColdMode=(uint8_t)readFromFlash(39); //ECM watch
+		function_jingle_enabled=(uint8_t)readFromFlash(34); //jingle 28/11/2026
 		if(elm327FunctionEnabled && snifferFunctionEnabled==0) elm327Start();
 		//arise trigger to notify enabled functions to slave boards with dedicated messages,after some seconds
 		allProcessorsWakeupTime=currentTime;
@@ -134,6 +135,58 @@
 		readShownParamsFromFlash();
 		rebuildPageOrder();
 		dashboardPageIndex=pageOrderStep(pageOrder, total_pages_in_params_setup_dashboard_menu, shownParamsArray, pageOrder[total_pages_in_params_setup_dashboard_menu-1], 1); //first shown page of the order
+	}
+
+	//jingle 28/11/2026 - starts the jingle with the requested number of blips (1 to 5), only with gear in Neutral or P
+	//(0x2EF actual gear = 0: no gear engaged). A jingle already playing is completed, the request is ignored.
+	//The first beat starts at once, then the beats follow the jingleBeats table (see jinglePlay()). //jingle rhythm 28/11/2026
+	void jingleStart(uint8_t blips){
+		if(blips<1 || blips>JINGLE_MAX_BLIPS) return;
+		if(playMotorJingle) return; //already playing: let it finish
+		if(currentGear!=0) return; //only in Neutral or P
+		jingleBlipsPlaying=blips;
+		jingleBeatIndex=0; //jingle rhythm 28/11/2026
+		jingleBeatOn=0; //jingle rhythm 28/11/2026
+		jingleStartTime=currentTime; //jingle rhythm 28/11/2026
+		jingleLastMsgTime=currentTime-JINGLE_MIN_MSG_GAP_MS; //the first message can leave at once //jingle rhythm 28/11/2026
+		playMotorJingle=1;
+	}
+
+	//jingle rhythm 28/11/2026 - sends the accelerator value of the jingle to schizzaForte: command '#',0xff,value,0,0,0,0,0,CRC
+	//(schizzaForte forces that value, 0-255, for 500msec from the reception, then gives back the real pedal)
+	static void jingleSendAccelerator(uint8_t value){
+		uint8_t tmpArr0[UART1_BUFFER_SIZE]={'#',0xff,};
+		tmpArr0[2]=value;
+		tmpArr0[8]=calculateCRC(tmpArr0,UART1_BUFFER_SIZE); //calculate checksum
+		addToUART1SendQueue(tmpArr0, 9);
+		jingleLastMsgTime=currentTime;
+		last_queued_serial_to_schizzaForte_msg_time=currentTime; //pedal booster restarts 400msec after the jingle end
+	}
+
+	//jingle rhythm 28/11/2026 - plays the beats: level at startMs, 0% after durationMs. Two messages are never closer than
+	//JINGLE_MIN_MSG_GAP_MS: a message due earlier is delayed (the beats of the table should already respect it).
+	static void jinglePlay(void){
+		if(!playMotorJingle) return;
+		if(jingleBlipsPlaying<1 || jingleBlipsPlaying>JINGLE_MAX_BLIPS || jingleBeatIndex>=jingleBeatsCount[jingleBlipsPlaying-1]){
+			playMotorJingle=0; //never with an invalid jingle
+			return;
+		}
+		if(currentTime-jingleLastMsgTime<JINGLE_MIN_MSG_GAP_MS) return; //too early for the next message
+		const jingleBeat_t *beat=&jingleBeats[jingleBlipsPlaying-1][jingleBeatIndex];
+		uint32_t elapsed=currentTime-jingleStartTime;
+		if(!jingleBeatOn){
+			if(elapsed>=beat->startMs){ //beat start: accelerator at the level
+				jingleSendAccelerator(beat->level);
+				jingleBeatOn=1;
+			}
+		}else{
+			if(elapsed>=(uint32_t)beat->startMs+beat->durationMs){ //beat end: accelerator at 0%
+				jingleSendAccelerator(0);
+				jingleBeatOn=0;
+				jingleBeatIndex++;
+				if(jingleBeatIndex>=jingleBeatsCount[jingleBlipsPlaying-1]) playMotorJingle=0; //last beat played
+			}
+		}
 	}
 
 	void setSchizzaforteMap(uint8_t map){
@@ -744,7 +797,9 @@
 			}
 		}
 
-		if(function_pedal_booster_enabled){ //if enabled, communicate with schizzaForte each 250msec
+		//jingle 28/11/2026 - while the jingle is playing it owns the serial line toward schizzaForte (one message each 400msec,
+		//constant period): pedal booster messages are suspended and restart by themselves when the jingle ends
+		if(function_pedal_booster_enabled && !playMotorJingle){ //if enabled, communicate with schizzaForte each 250msec
 			if(currentRpmSpeed<400) currentSchizzaforteMap='-'; //if engine is stopped. Forget the pedal map setting, so that baccable will be forced to set it again on schizzaforte
 
 			if(function_pedal_booster_enabled==8){ // Kids Limiter
@@ -805,50 +860,9 @@
 			}
 		}
 
-		if(playMotorJingle){ //if  jingle was requested, check if we have to disable it
-			if(currentDNAmode!=0 || currentRpmSpeed< 400){ //engine off or drive style not Natural
-				playMotorJingle=0;
-			}
-		}
-
-		if(playMotorJingle){ //if we have to execute jingle
-
-
-			//once each 400msec play one note with the engine
-			if((currentTime - last_queued_serial_to_schizzaForte_msg_time)>(4 * TIMING__C1____SCHIZZAFORTE_SERIAL_TIMEOUT_REPLY_MS) ){
-				last_queued_serial_to_schizzaForte_msg_time=currentTime; //avoid to Return Here
-				//play it: force motor RPM for one time slot
-
-				// Schizzaforte Operative commands:
-				//				First Character: #
-				//				Second Character:	0x6d=get current Map, 0xb6=define a Map, 0xff=set accelerator percentage
-				//				Next Characters:	In case of command 0xb6(Define a Map), more 7 chars are sent:
-				//													3)map to write (0x00=set Bypass map, 0x49=set All weather map, 0x92=set Natural map,
-				//														0xdb=set Dynamic map, 0x24=set Race map),
-				//													4)polynomialcurve[][0]
-				//													5)polynomialcurve[][1]
-				//													6)polynomialcurve[][2]
-				//													7)polynomialcurve[][3]
-				//													8)polynomialcurve[][4]
-				//													9)checksum (calculated)
-				//				Next Characters:	In case of command 0xff (set Accelerator), more 7 chars are sent:
-				//													3)accelerator value (0-255= 0 to 1 percentage)
-				//													4)0 //not used
-				//													5)0 //not used
-				//													6)0 //not used
-				//													7)0 //not used
-				//													8)0 //not used
-				//													9)checksum (calculated)
-				// Current selected Map is sent as Reply to any request: 0x10=Bypass, 0x59=All weather, 0xa2=Natural, 0xeb=Dynamic, 0x34=Race
-
-				uint8_t tmpArr0[UART1_BUFFER_SIZE]={'#',0xff,};
-				tmpArr0[2]=jingleArray[255-(playMotorJingle--)]; //set accelerator value from jingle array
-				tmpArr0[8]=calculateCRC(tmpArr0,UART1_BUFFER_SIZE); //calculate checksum
-
-				//send message
-				addToUART1SendQueue(tmpArr0, 9);
-			}
-		}
+		//jingle 28/11/2026 - the old stop conditions (drive style not Natural, engine off) are removed: the only safety rule is
+		//Neutral or P to start the jingle (see jingleStart()); once started the jingle is always completed (it lasts few seconds)
+		jinglePlay(); //jingle rhythm 28/11/2026 - beats of the jingleBeats table
 
 
 		if(settingsSaveRequested && currentRpmSpeed<400){ settingsSaveRequested=0; saveMainMenuChoices(); }
@@ -1343,8 +1357,8 @@
 			case 15: //Max Hold: update ON/OFF text
 				memcpy(&dashboard_main_menu_array[15][10], maxHold_enabled==0 ? "OFF" : (maxHold_enabled==1 ? "MAX" : "MIN"), 3);
 				break;
-			case 16: //page bound to the drive style in use
-				dnaPageMenuText(dashboard_main_menu_array[16]);
+			case 20: //page bound to the drive style in use
+				dnaPageMenuText(dashboard_main_menu_array[20]);
 				break;
 			case 17: //auto scroll
 				memcpy(&dashboard_main_menu_array[17][12], autoScrollMode==1 ? "3s " : (autoScrollMode==2 ? "5s " : (autoScrollMode==3 ? "10s" : "OFF")), 3);
@@ -1655,9 +1669,21 @@
 			case 33: //"ECM Watch: ALL"
 				memcpy(&dashboard_setup_menu_array[33][11], giuliaWatchMode==1 ? "ALL " : (giuliaWatchMode==2 ? "TEMP" : (giuliaWatchMode==3 ? "DTC " : "OFF ")), 4);
 				break;
-			case 32: //{'O',' ',' ','W','a','r','n','i','n','g','s'}, " +Chime" with value 2
+			case 34: //{'O',' ',' ','W','a','r','n','i','n','g','s'}, " +Chime" with value 2
 				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[!!warnMode];
 				memcpy(&dashboard_setup_menu_array[setup_dashboardPageIndex][11], warnMode==2 ? " +Chime" : "       ", 7);
+				break;
+			case 32: //{'O',' ',' ','J','i','n','g','l','e'} -> "Jingle n Blip" //jingle 28/11/2026
+				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[!!function_jingle_enabled]; // double ! coerces to bool
+				if(function_jingle_enabled){
+					dashboard_setup_menu_array[setup_dashboardPageIndex][10]=(uint8_t)('0'+function_jingle_enabled);
+					dashboard_setup_menu_array[setup_dashboardPageIndex][12]='B';
+					dashboard_setup_menu_array[setup_dashboardPageIndex][13]='l';
+					dashboard_setup_menu_array[setup_dashboardPageIndex][14]='i';
+					dashboard_setup_menu_array[setup_dashboardPageIndex][15]='p';
+				}else{
+					memset(&dashboard_setup_menu_array[setup_dashboardPageIndex][10], ' ', 6);
+				}
 				break;
 			default:
 				break;
@@ -2052,7 +2078,7 @@
 		// and we shall erase entire page before write. one page size is FLASH_PAGE_SIZE (2048 bytes in st32F072)
 		//it seems that stm32F072 supports only writing 2byte words
 		//write parameter
-		uint8_t paramsNumber=39; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //slots 34..40 added - was 33
+		uint8_t paramsNumber=40; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //slots 34..40 added - was 33 //jingle 28/11/2026
 		uint16_t params[40] = {
 		  immobilizerEnabled,
 		  function_smart_disable_start_stop_enabled,
@@ -2087,11 +2113,12 @@
 		  snifferFunctionEnabled,  //slot 31: SNIFFER //sniffer function 24/08/2026
 		  elm327FunctionEnabled,  //slot 32: ELM327 //elm327 function 26/08/2026
 		  dnaMemoryFunctionEnabled,  //slot 33: DNA_MEMORY //DNA memory 18/10/2026
-		  [33]=warnMode,  //slot 34 //warnings
+		  function_jingle_enabled,  //slot 34: JINGLE //jingle 28/11/2026
 		  [34]=dnaPagesND,  //slot 35 //page by drive style
 		  [35]=dnaPagesAR,  //slot 36 //page by drive style
 		  [36]=autoScrollMode,  //slot 37 //auto scroll
 		  [37]=giuliaWatchMode, [38]=giuliaColdMode, //slots 38, 39
+		  [39]=warnMode,  //slot 40 //warnings
 		};
 
 		return writeSettingsPage(params, paramsNumber);
@@ -2575,7 +2602,7 @@
 			case 38: case 39: //blank flash and 0 both mean the default
 				if(tmpParam>3) return 0;
 				break;
-			case 34: //warnings: 0 off, 1 text, 2 text and chime. blank flash means off
+			case 40: //warnings: 0 off, 1 text, 2 text and chime. blank flash means off
 				if(tmpParam>2) return 0;
 				break;
 			case 35: //pages bound to N and D
@@ -2584,6 +2611,9 @@
 				break;
 			case 37: //auto scroll: 0 off, 1..3
 				if(tmpParam>3) return 0;
+				break;
+			case 34: //JINGLE (0=disabled, 1 to 5=number of blips) //jingle 28/11/2026
+				if(tmpParam>JINGLE_MAX_BLIPS) return 0; // flash non inizializzata: default disabilitato
 				break;
 			default:
 				return 0;
