@@ -455,11 +455,39 @@ void snifferStart(void){
 	snifferInflightBytes=0; //sniffer tx/debug 04/10/2026 - the usb is restarted below, nothing can still be in flight
 	snifferDroppedFrames=0;
 	snifferLastFlushTime=currentTime;
+	#if defined(SNIFFER_HOST_TX)
+		snifferHostReset(); //every session starts disarmed
+	#endif
 	snifferUsbStartRequested=1;
 	snifferInUse=1;
 	snifferActivationConfirmed=0;
 	snifferActivationTime=currentTime; //starts the host detection window (SNIFFER_ACTIVATION_TIMEOUT_MS), checked by snifferCheckActivationTimeout()
 }
+
+//sniffer host tx - frames asked by the usb host, see sniffer_host_tx.h. C2 and BH only: C1 has no ram left
+//for it and its usb port is shared with the ELM327 interpreter.
+#if defined(SNIFFER_HOST_TX)
+uint8_t snifferHostSendFrame(uint32_t id, uint8_t extended, uint8_t dlc, const uint8_t *data){
+	CAN_TxHeaderTypeDef snifferHostHeader={0};
+	uint8_t snifferHostData[8];
+	uint8_t snifferHostIndex;
+	if(extended){
+		snifferHostHeader.IDE=CAN_ID_EXT;
+		snifferHostHeader.ExtId=id;
+	}else{
+		snifferHostHeader.IDE=CAN_ID_STD;
+		snifferHostHeader.StdId=id;
+	}
+	snifferHostHeader.RTR=CAN_RTR_DATA;
+	snifferHostHeader.DLC=dlc;
+	for(snifferHostIndex=0; snifferHostIndex<8; snifferHostIndex++) snifferHostData[snifferHostIndex]=data[snifferHostIndex];
+	return (can_tx(&snifferHostHeader, snifferHostData)==HAL_OK); //sent by can_process(), which also copies it back to the host as a 0xB record
+}
+
+void snifferHostAck(uint16_t code, uint32_t value1, uint32_t value2){
+	snifferPushDebug(code, 2, value1, value2);
+}
+#endif
 
 //Fully powers usb down: releases the D+ pull-up, tears down the class and the low level driver, and (on
 //C2/BH) tells C1 this board's usb is no longer configured. This blocks for up to ~260ms (HAL_Delay plus the

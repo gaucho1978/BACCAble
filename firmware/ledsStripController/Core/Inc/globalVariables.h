@@ -621,6 +621,10 @@
 	//all three high nibbles 0xA, 0xB, 0xC are valid frame starts for the receiving app's synchronization.
 	//gated to C1/C2/BH only: ACT_AS_CANABLE has no menu to trigger the function and does not need the ram
 	#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
+		#if defined(C2baccable) || defined(BHbaccable)
+			#define SNIFFER_HOST_TX					//the usb host can also send frames on the bus, see sniffer_host_tx.h
+			#include "sniffer_host_tx.h"
+		#endif
 		#define SNIFFER_FRAME_SIZE					16		//bytes per frame
 		#define SNIFFER_FRAME_COUNT					64		//frames kept in ram
 		#define SNIFFER_BUFFER_SIZE					(SNIFFER_FRAME_SIZE*SNIFFER_FRAME_COUNT) //1024 bytes, power of two: index wrap done with a mask

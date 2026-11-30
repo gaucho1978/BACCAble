@@ -25,6 +25,41 @@ After an update, pages 47..60 and 65, 66 are visible and 61..64 are hidden until
 
 Both fuel types share one visibility bit per page number, as upstream already does. On a board set to diesel, pages 0..56 keep the diesel choice, so check pages 47..56 after a change to gasoline.
 
+## Pages read from other ECUs
+
+Four pages after the 80-120 page (numbers 76..79, or 80..83 with `LARGE_DISPLAY`). The DIDs and scales come from the AlfaOBD tables. On a Giulia 2.0 petrol of 2017 all four ECUs answer from the C1 bus and the pages show values. The scale of `DISC FL` is not checked: that car answers zero. A page stays blank when its ECU does not answer.
+
+| Page | ECU | DID | Value |
+|---|---|---|---|
+| `MAX RPM: 6480` | engine `0x10` | `2005` | byte x 40, the highest engine speed stored by the ECU |
+| `FUEL: 57 %` | body computer `0x40` | `013B` | first byte, per cent |
+| `DISC FL: 12.5 %` | ABS `0x28` | `091B` | first two bytes x 0.001, front left brake disc. It may exist only with carbon ceramic brakes |
+| `KEY 300   N.2` | RF hub `0xC7` | `0102` | first two bytes: signal strength of the last key press, third byte: number of programmed keys |
+
+The ABS and RF hub replies are longer than one frame. The value is taken from the first frame (`UDS_REPLY_FF`), and no flow control is sent, so the ECU drops the rest of the reply after its timeout.
+
+`UDS_PAGES_MAX` is 88 now (was 80). The visibility mark changed: a board saved by the 80 page build keeps its choices and shows the pages past 80.
+
+## SNIFFER: frames sent on request of the usb host (C2 and BH)
+
+While the SNIFFER function runs, the host can write 16 byte records to the same port and the board sends them on its bus. Layout and answer codes are in `Core/Inc/sniffer_host_tx.h`.
+
+| Record | First byte | Bytes 1..3 | Bytes 4..7 | Bytes 8..15 |
+|---|---|---|---|---|
+| send one frame | `0xB0` + DLC | `BAC` | CAN id, little endian (above `0x7FF`: 29 bit) | payload |
+| arm | `0xD1` | `BAC` | `ENTX` | zero |
+| disarm | `0xD0` | `BAC` | any | any |
+
+- Sending is refused until the arm record arrives. Every start of the function disarms it.
+- A send is refused when no frame was received in the last second: on a silent bus the controller would repeat the frame forever.
+- Once a second the board writes a status record (`0x7E10`: frames received in that second, `CAN->ESR`), also on a silent bus.
+- A frame that was sent comes back in the stream as a `0xB` record, as every frame sent by the board does.
+- C1 is left out: it has no RAM for it and its usb port belongs to the ELM327 interpreter.
+
+Tested on the BH board in the car: one frame with an unused id was sent, the error word stayed zero and the stream went on.
+
+Order of connection that works: usb cable first, then the adapter into the OBD socket. With the function saved as enabled and no host at power up, the usb may stay off until the next power cycle (usb irq storm protection). Powered from usb alone, the boards see no bus and C1 puts the others into reset after about 12 s.
+
 ## Three value pages and page order
 
 | Page | Screen | Values |
