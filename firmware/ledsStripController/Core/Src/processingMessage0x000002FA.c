@@ -8,6 +8,49 @@
 #include "debug.h"
 #include "processingMessage0x000002FA.h"
 
+#if defined(C1baccable)
+//1 when a setup menu choice differs from what is stored: SAVE&EXIT writes, and shows a star until then
+uint8_t setupMenuDirty(void){
+	return (((uint16_t)function_smart_disable_start_stop_enabled	!= readFromFlash(2)) 	|| //S&S enable status
+												((uint16_t)function_led_strip_controller_enabled		!= readFromFlash(3)) 	|| //LED_STRIP_CONTROLLER_ENABLED
+												((uint16_t)function_shift_indicator_enabled				!= readFromFlash(4)) 	|| //SHIFT_INDICATOR_ENABLED
+												((uint16_t)shift_threshold								!= readFromFlash(5))	|| //SHIFT_THRESHOLD
+												((uint16_t)function_ipc_my23_is_installed				!= readFromFlash(6))	|| //IPC_MY23_IS_INSTALLED
+												((uint16_t)function_route_msg_enabled					!= readFromFlash(7))	|| //ROUTE_MSG
+												((uint16_t)function_dyno_mode_master_enabled			!= readFromFlash(8))	|| //DYNO_MODE_MASTER
+												((uint16_t)function_acc_virtual_pad_enabled				!= readFromFlash(9))	|| //ACC_VIRTUAL_PAD
+												((uint16_t)function_front_brake_forcer_master			!= readFromFlash(10))	|| //FRONT_BRAKE_FORCER_MASTER
+												((uint16_t)function_4wd_disabler_enabled				!= readFromFlash(11))	|| //_4WD_DISABLER
+												((uint16_t)function_remote_start_Enabled				!= readFromFlash(12))	|| //REMOTE_START_ENABLED
+												((uint16_t)function_clear_faults_enabled				!= readFromFlash(13))	|| //CLEAR_FAULTS_ENABLED
+												((uint16_t)function_esc_tc_customizator_enabled			!= readFromFlash(14))	|| //ESC_TC_CUSTOMIZATOR_MASTER
+												((uint16_t)function_read_faults_enabled					!= readFromFlash(15))	|| //READ_FAULTS_ENABLED
+												((uint16_t)function_is_diesel_enabled					!= readFromFlash(16))	|| //IS_DIESEL
+												((uint16_t)function_regeneration_alert_enabled			!= readFromFlash(17))	|| //REGENERATION_ALERT_ENABLED
+												((uint16_t)launch_torque_threshold						!= readFromFlash(18))	|| //LAUNCH_ASSIST_THRESHOLD
+												((uint16_t)function_seatbelt_alarm_enabled				!= readFromFlash(19))	|| //SEATBELT_ALARM_DISABLED
+												((uint16_t)function_pedal_booster_enabled				!= readFromFlash(20))	|| //PEDAL_BOOSTER_ENABLED
+												((uint16_t)function_disable_odometer_blink				!= readFromFlash(21))	|| //DISABLE_ODOMETER_BLINK
+												((uint16_t)function_show_race_mask						!= readFromFlash(22))	|| //SHOW_RACE_MASK
+												((uint16_t)function_park_mirror							!= readFromFlash(23))	|| //PARK_MIRROR
+												((uint16_t)function_acc_autostart						!= readFromFlash(24))	|| //ACC_AUTOSTART
+												((uint16_t)function_close_windows_with_door_lock		!= readFromFlash(25))	|| //CLOSE_WINDOWS
+												((uint16_t)function_open_windows_with_door_lock			!= readFromFlash(26))	|| //OPEN_WINDOWS
+												((uint16_t)HAS_function_enabled							!= readFromFlash(27))	|| //HAS_VIRTUAL_PAD
+												((uint16_t)QV_exhaust_flap_function_enabled				!= readFromFlash(28))	|| //QV_EXHAUST_FLAP_FUNCTION_ENABLED
+												((uint16_t)(uint8_t)pedal_map_power						!= readFromFlash(29))	|| //PEDAL_MAP_POWER
+												((uint16_t)parkSensorsMuteFunctionEnabled				!= readFromFlash(30))	|| //FRONT_PARK_MUTE
+												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
+												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
+												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
+												((uint16_t)warnMode										!= readFromFlash(40))	||
+												((uint16_t)screenRefreshMode							!= readFromFlash(41))	||
+												((uint16_t)fourWdNoteMode								!= readFromFlash(42))	||
+												((uint16_t)giuliaWatchMode != readFromFlash(38)) || ((uint16_t)giuliaColdMode != readFromFlash(39))	||
+												((uint16_t)function_jingle_enabled						!= readFromFlash(34))) ? 1 : 0;
+}
+#endif
+
 void processingMessage0x000002FA(){
 	// Button is pressed on left area of the wheel
 	// These Buttons are detected only if the main panel of the car is on.
@@ -91,6 +134,7 @@ void processingMessage0x000002FA(){
 		}
 
 		if(cruiseControlDisabled && (ACC_status==0)){ //if we are allowed to press buttons (CC and ACC disabled), use them in baccable menu
+			if(rx_msg_data[0]!=0x10 && shutdownDashboardMenuRequestTime>0) shutdownDashboardMenuRequestTime=currentTime; //engine stopped: every press keeps the menu on for 39 s more
 			switch(rx_msg_data[0]){
 				case 0x18://if cruise control speed reduction button was pressed, user wants to see next page
 					if(wheelPressedButtonID==0x10 && baccableDashboardMenuVisible){ //if button released, use pressed button
@@ -98,78 +142,25 @@ void processingMessage0x000002FA(){
 						if(commandsMenuEnabled){
 							switch(dashboard_menu_indent_level){
 								case 0: //main menu
-									main_dashboardPageIndex+= 1; //set next page
-
-									if(function_read_faults_enabled==0){
-										if(main_dashboardPageIndex==2) main_dashboardPageIndex++;
-									}
-
-
-									if(function_clear_faults_enabled==0){
-										if(main_dashboardPageIndex==3) main_dashboardPageIndex++;
-									}
-
-									if(function_dyno_mode_master_enabled==0){
-										if(main_dashboardPageIndex==5) main_dashboardPageIndex++;
-									}
-
-									if(function_esc_tc_customizator_enabled==0){
-										if(main_dashboardPageIndex==6) main_dashboardPageIndex++;
-									}
-									if(function_front_brake_forcer_master==0){
-										if(main_dashboardPageIndex==7) main_dashboardPageIndex++;
-									}
-
-									if(function_4wd_disabler_enabled==0){
-										if(main_dashboardPageIndex==8) main_dashboardPageIndex++;
-									}
-
-									if(HAS_function_enabled==0){
-										if(main_dashboardPageIndex==11) main_dashboardPageIndex++;
-									}
-
-									if(QV_exhaust_flap_function_enabled==0){
-										if(main_dashboardPageIndex==12) main_dashboardPageIndex++;
-									}
-
-									if(function_jingle_enabled==0){ //jingle 28/11/2026
-										if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
-									}
-
-									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
+									main_dashboardPageIndex=mainMenuMove(main_dashboardPageIndex, 1); //order, groups and hidden rows: menu_nav.h
 									//onboardLed_blue_on();
 									sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
 									break;
 								case 1:
 									if(main_dashboardPageIndex==1){ //we are in show params submenu
-										dashboardPageIndex += 1; //set next page
-										if(function_is_diesel_enabled==1){
-											if(dashboardPageIndex>=total_pages_in_dashboard_menu_diesel)  dashboardPageIndex=0; // make a rotative menu
-										}else{
-											if(dashboardPageIndex>=total_pages_in_dashboard_menu_gasoline)  dashboardPageIndex=0; // make a rotative menu
-										}
-
-										dashboardPageIndex=getNextVisibleParam(dashboardPageIndex);
+										dashboardPageIndex=stepShownPage(dashboardPageIndex,1); //along the display order, hidden pages skipped
 										//onboardLed_blue_on();
-										dashboardParamCouple[0]=NAN;//zeroize params
-										dashboardParamCouple[1]=NAN;//zeroize params
+										resetPageValues();
 
 										sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 									}
 									if(main_dashboardPageIndex==9){ //we are in setup menu
-										setup_dashboardPageIndex+=1;//set next page
-										//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex++; //future growth
-
-										//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex++; //future growth
-
-										if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=0; // make a rotative menu
-
+										setup_dashboardPageIndex=setupMenuMove(setup_dashboardPageIndex, 1); //order and groups: menu_nav.h
 										//onboardLed_blue_on();
 										sendSetupDashboardPageToSlaveBaccable(); //send
 									}
 									if(main_dashboardPageIndex==10){ //we are in params setup menu
-										params_setup_dashboardPageIndex+=1;//set next page
-										if(params_setup_dashboardPageIndex>total_pages_in_params_setup_dashboard_menu)  params_setup_dashboardPageIndex=0; // make a rotative menu
+										params_setup_dashboardPageIndex=pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, 1);
 										sendParamsSetupDashboardPageToSlaveBaccable(); //send
 									}
 									if(main_dashboardPageIndex==2 && faultsStateMachine==3 && faultsDTCcount>0){ //readFaults 12/08/2026
@@ -190,69 +181,24 @@ void processingMessage0x000002FA(){
 							if(commandsMenuEnabled){
 								switch(dashboard_menu_indent_level){
 									case 0: //main menu
-										main_dashboardPageIndex+= 1; //set next page
-										if(function_read_faults_enabled==0){
-											if(main_dashboardPageIndex==2) main_dashboardPageIndex++;
-										}
-										if(function_clear_faults_enabled==0){
-											if(main_dashboardPageIndex==3) main_dashboardPageIndex++;
-										}
-
-										if(function_dyno_mode_master_enabled==0){
-											if(main_dashboardPageIndex==5) main_dashboardPageIndex++;
-										}
-										if(function_esc_tc_customizator_enabled==0){
-											if(main_dashboardPageIndex==6) main_dashboardPageIndex++;
-										}
-										if(function_front_brake_forcer_master==0){
-											if(main_dashboardPageIndex==7) main_dashboardPageIndex++;
-										}
-
-										if(function_4wd_disabler_enabled==0){
-											if(main_dashboardPageIndex==8) main_dashboardPageIndex++;
-										}
-
-										if(HAS_function_enabled==0){
-											if(main_dashboardPageIndex==11) main_dashboardPageIndex++;
-										}
-
-										if(QV_exhaust_flap_function_enabled==0){
-											if(main_dashboardPageIndex==12) main_dashboardPageIndex++;
-										}
-
-										if(function_jingle_enabled==0){ //jingle 28/11/2026
-											if(main_dashboardPageIndex==16) main_dashboardPageIndex++;
-										}
-
-										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=0; // make a rotative menu
+										main_dashboardPageIndex=mainMenuMove(mainMenuMove(main_dashboardPageIndex,-1), NAV_NEXT_GROUP); //the strong press comes after a light one: that step is taken back first //order, groups and hidden rows: menu_nav.h
 										//onboardLed_blue_on();
 										sendMainDashboardPageToSlaveBaccable();//send dashboard page to BH
 										break;
 									case 1:
 										if(main_dashboardPageIndex==1){ //we are in show params submenu
-											dashboardPageIndex += 10; //set 10 pages forward (+1 in gentle command)
-											if(function_is_diesel_enabled==1){
-												if(dashboardPageIndex>=total_pages_in_dashboard_menu_diesel)  dashboardPageIndex=0; // make a rotative menu
-											}else{
-												if(dashboardPageIndex>=total_pages_in_dashboard_menu_gasoline)  dashboardPageIndex=0; // make a rotative menu
-											}
-											dashboardPageIndex=getNextVisibleParam(dashboardPageIndex);
+											dashboardPageIndex=jumpShownPage(stepShownPage(dashboardPageIndex,-1),1); //the strong press comes after a light one: that step is taken back first //along the display order, hidden pages skipped
 												//onboardLed_blue_on();
-											dashboardParamCouple[0]=NAN;//zeroize params
-											dashboardParamCouple[1]=NAN;//zeroize params
+											resetPageValues();
 											sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 										}
 										if(main_dashboardPageIndex==9){ //we are in setup menu
-											setup_dashboardPageIndex+=10;//set next page
-											//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex++; //future growth
-											//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex++; //future growth
-											if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=0; // make a rotative menu
+											setup_dashboardPageIndex=setupMenuMove(setupMenuMove(setup_dashboardPageIndex,-1), NAV_NEXT_GROUP); //the strong press comes after a light one: that step is taken back first //order and groups: menu_nav.h
 											//onboardLed_blue_on();
 											sendSetupDashboardPageToSlaveBaccable(); //send
 										}
 										if(main_dashboardPageIndex==10){ //we are in params setup menu
-											params_setup_dashboardPageIndex+=10;//set next page
-											if(params_setup_dashboardPageIndex>total_pages_in_params_setup_dashboard_menu)  params_setup_dashboardPageIndex=0; // make a rotative menu
+											params_setup_dashboardPageIndex=paramsMenuJump(pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, -1), 1); //the strong press comes after a light one: that step is taken back first
 											//onboardLed_blue_on();
 											sendParamsSetupDashboardPageToSlaveBaccable(); //send
 										}
@@ -275,72 +221,24 @@ void processingMessage0x000002FA(){
 						if(commandsMenuEnabled){
 							switch(dashboard_menu_indent_level){
 								case 0: //main menu
-									main_dashboardPageIndex-= 1; //set next page
-
-									if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
-
-									if(function_jingle_enabled==0){ //jingle 28/11/2026
-										if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
-									}
-
-									if(QV_exhaust_flap_function_enabled==0){
-										if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
-									}
-
-									if(HAS_function_enabled==0){
-										if(main_dashboardPageIndex==11) main_dashboardPageIndex--;
-									}
-
-
-									if(function_4wd_disabler_enabled==0){
-										if(main_dashboardPageIndex==8) main_dashboardPageIndex--;
-									}
-
-									if(function_front_brake_forcer_master==0){
-										if(main_dashboardPageIndex==7) main_dashboardPageIndex--;
-									}
-									if(function_esc_tc_customizator_enabled==0){
-										if(main_dashboardPageIndex==6) main_dashboardPageIndex--;
-									}
-									if(function_dyno_mode_master_enabled==0){
-										if(main_dashboardPageIndex==5) main_dashboardPageIndex--;
-									}
-
-									if(function_clear_faults_enabled==0){
-										if(main_dashboardPageIndex==3) main_dashboardPageIndex--;
-									}
-									if(function_read_faults_enabled==0){
-										if(main_dashboardPageIndex==2) main_dashboardPageIndex--;
-									}
+									main_dashboardPageIndex=mainMenuMove(main_dashboardPageIndex, -1); //order, groups and hidden rows: menu_nav.h
 									//onboardLed_blue_on();
 									sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
 									break;
 								case 1:
 									if(main_dashboardPageIndex==1){ //we are in show params submenu
-										dashboardPageIndex -= 1; //set previous page
-										if(function_is_diesel_enabled==1){
-											if(dashboardPageIndex>=total_pages_in_dashboard_menu_diesel)  dashboardPageIndex=total_pages_in_dashboard_menu_diesel-1; // make a rotative menu
-										}else{
-											if(dashboardPageIndex>=total_pages_in_dashboard_menu_gasoline)  dashboardPageIndex=total_pages_in_dashboard_menu_gasoline-1; // make a rotative menu
-										}
-										dashboardPageIndex=getPreviousVisibleParam(dashboardPageIndex);
+										dashboardPageIndex=stepShownPage(dashboardPageIndex,-1); //along the display order, hidden pages skipped
 										//onboardLed_blue_on();
-										dashboardParamCouple[0]=NAN;//zeroize params
-										dashboardParamCouple[1]=NAN;//zeroize params
+										resetPageValues();
 										sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 									}
 									if(main_dashboardPageIndex==9){ //we are in setup menu
-										setup_dashboardPageIndex-=1;//set next page
-										//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex--; //future growth
-										//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex--; //future growth
-
-										if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=total_pages_in_setup_dashboard_menu-1; // make a rotative menu
+										setup_dashboardPageIndex=setupMenuMove(setup_dashboardPageIndex, -1); //order and groups: menu_nav.h
 										//onboardLed_blue_on();
 										sendSetupDashboardPageToSlaveBaccable(); //send
 									}
 									if(main_dashboardPageIndex==10){ //we are in params setup menu
-										params_setup_dashboardPageIndex-=1;//set next page
-										if(params_setup_dashboardPageIndex>total_pages_in_params_setup_dashboard_menu)  params_setup_dashboardPageIndex=total_pages_in_params_setup_dashboard_menu; // make a rotative menu
+										params_setup_dashboardPageIndex=pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, -1);
 										//onboardLed_blue_on();
 										sendParamsSetupDashboardPageToSlaveBaccable(); //send
 									}
@@ -362,73 +260,26 @@ void processingMessage0x000002FA(){
 							if(commandsMenuEnabled){
 								switch(dashboard_menu_indent_level){
 									case 0: //main menu
-										main_dashboardPageIndex-= 1; //set next page
-										if(main_dashboardPageIndex>=dashboard_main_menu_array_len)  main_dashboardPageIndex=dashboard_main_menu_array_len-1; // make a rotative menu
-
-										if(function_jingle_enabled==0){ //jingle 28/11/2026
-											if(main_dashboardPageIndex==16) main_dashboardPageIndex--;
-										}
-
-										if(QV_exhaust_flap_function_enabled==0){
-											if(main_dashboardPageIndex==12) main_dashboardPageIndex--;
-										}
-
-										if(HAS_function_enabled==0){
-											if(main_dashboardPageIndex==11) main_dashboardPageIndex--;
-										}
-
-										if(function_4wd_disabler_enabled==0){
-											if(main_dashboardPageIndex==8) main_dashboardPageIndex--;
-										}
-										if(function_front_brake_forcer_master==0){
-											if(main_dashboardPageIndex==7) main_dashboardPageIndex--;
-										}
-										if(function_esc_tc_customizator_enabled==0){
-											if(main_dashboardPageIndex==6) main_dashboardPageIndex--;
-										}
-										if(function_dyno_mode_master_enabled==0){
-											if(main_dashboardPageIndex==5) main_dashboardPageIndex--;
-										}
-
-										if(main_dashboardPageIndex==4) main_dashboardPageIndex--;
-
-										if(function_clear_faults_enabled==0){
-											if(main_dashboardPageIndex==3) main_dashboardPageIndex--;
-										}
-										if(function_read_faults_enabled==0){
-											if(main_dashboardPageIndex==2) main_dashboardPageIndex--;
-										}
+										main_dashboardPageIndex=mainMenuMove(main_dashboardPageIndex, NAV_HOME); //order, groups and hidden rows: menu_nav.h
 										//onboardLed_blue_on();
 										sendMainDashboardPageToSlaveBaccable();//send dashboard page via usb
 										break;
 									case 1:
 										if(main_dashboardPageIndex==1){ //we are in show params submenu
-											dashboardPageIndex -= 10; //set 10 pages backward
-
-											if(function_is_diesel_enabled==1){
-												if(dashboardPageIndex>=total_pages_in_dashboard_menu_diesel)  dashboardPageIndex=0; // stay at zero.
-											}else{
-												if(dashboardPageIndex>=total_pages_in_dashboard_menu_gasoline)  dashboardPageIndex=0; // stay at zero.
-											}
-											dashboardPageIndex=getPreviousVisibleParam(dashboardPageIndex);
+											dashboardPageIndex=jumpShownPage(stepShownPage(dashboardPageIndex,1),-1); //the strong press comes after a light one: that step is taken back first //along the display order, hidden pages skipped
 
 
 											//onboardLed_blue_on();
-											dashboardParamCouple[0]=NAN;//zeroize params
-											dashboardParamCouple[1]=NAN;//zeroize params
+											resetPageValues();
 											sendDashboardPageToSlaveBaccable(); //send dashboard page to BH
 										}
 										if(main_dashboardPageIndex==9){ //we are in setup menu
-											setup_dashboardPageIndex-=10;//set prev page
-											//if(setup_dashboardPageIndex==8) setup_dashboardPageIndex--; //future growth
-											//if(setup_dashboardPageIndex==2) setup_dashboardPageIndex--; //future growth
-											if(setup_dashboardPageIndex>=total_pages_in_setup_dashboard_menu)  setup_dashboardPageIndex=0; // make a rotative menu
+											setup_dashboardPageIndex=setupMenuMove(setup_dashboardPageIndex, NAV_HOME); //order and groups: menu_nav.h
 											//onboardLed_blue_on();
 											sendSetupDashboardPageToSlaveBaccable(); //send
 										}
 										if(main_dashboardPageIndex==10){ //we are in params setup menu
-											params_setup_dashboardPageIndex-=10;//set prev page
-											if(params_setup_dashboardPageIndex>total_pages_in_params_setup_dashboard_menu)  params_setup_dashboardPageIndex=0; // make a rotative menu
+											params_setup_dashboardPageIndex=paramsMenuJump(pageMenuStep(total_pages_in_params_setup_dashboard_menu, params_setup_dashboardPageIndex, 1), -1); //the strong press comes after a light one: that step is taken back first
 											//onboardLed_blue_on();
 											sendParamsSetupDashboardPageToSlaveBaccable(); //send
 										}
@@ -446,13 +297,13 @@ void processingMessage0x000002FA(){
 						break;
 				case 0x10: // button released
 					if(wheelPressedButtonID==0x89 && baccableDashboardMenuVisible==1){ //we pressed RES for at least one instant, then we released before 2 seconds, therefore we want to enter inside dashboard menu (will work only if menu is visible)
+						menuTitleClear(); //the row, never a group name, is on screen when a value changes
 
 						if(dashboard_menu_indent_level==0){
 							switch(main_dashboardPageIndex){
 								case 1: //show params
 									dashboard_menu_indent_level++;
-									dashboardParamCouple[0]=NAN;//zeroize params
-									dashboardParamCouple[1]=NAN;//zeroize params
+									resetPageValues();
 									sendDashboardPageToSlaveBaccable();
 									break;
 								case 2: //read faults //readFaults 12/08/2026
@@ -467,7 +318,7 @@ void processingMessage0x000002FA(){
 									sendMainDashboardPageToSlaveBaccable(); // mostra WAIT
 									break;
 								case 3: //clear faults
-									clearFaultsRequest=255;
+									if(menuConfirm(3)) clearFaultsRequest=255; //second press within 3 s
 									break;
 								case 4: //Immo
 									// nothing to do
@@ -573,15 +424,24 @@ void processingMessage0x000002FA(){
 
 									break;
 								case 14: //reset statistics
-									resetStatisticsOnFlash();
+									if(menuConfirm(14)) resetStatisticsOnFlash(); //second press within 3 s
+									break;
+								case 18: //acknowledge the new faults
+									gw.dtcBase=gw.dtcCount; gw.active&=(uint8_t)~GW_AL_NEW_FAULT;
 									break;
 								case 15: //Max Hold toggle
-									maxHold_enabled=!maxHold_enabled;
+									maxHold_enabled=(maxHold_enabled+1)%3; //OFF, MAX, MIN
 									if(maxHold_enabled){
 										//force fresh start: next parameter update will initialise max hold from scratch
-										dashboardParamCouple[0]=NAN;
-										dashboardParamCouple[1]=NAN;
+										resetPageValues();
 									}
+									break;
+								case 20: //bind the parameters page in use to the drive style in use
+									dnaPageBindToggle();
+									break;
+								case 17: //auto scroll: OFF, 3 s, 5 s, 10 s
+									autoScrollMode=(autoScrollMode+1)%4;
+									settingsSaveRequested=1; //written with the engine stopped
 									break;
 								case 16: //PLAY JINGLE //jingle 28/11/2026
 									jingleStart(function_jingle_enabled); //only in Neutral or P
@@ -596,39 +456,7 @@ void processingMessage0x000002FA(){
 									switch(setup_dashboardPageIndex){
 										case 0: //{'S','A','V','E','&','E','X','I','T',},
 											//if some change occurred
-											if(	((uint16_t)function_smart_disable_start_stop_enabled	!= readFromFlash(2)) 	|| //S&S enable status
-												((uint16_t)function_led_strip_controller_enabled		!= readFromFlash(3)) 	|| //LED_STRIP_CONTROLLER_ENABLED
-												((uint16_t)function_shift_indicator_enabled				!= readFromFlash(4)) 	|| //SHIFT_INDICATOR_ENABLED
-												((uint16_t)shift_threshold								!= readFromFlash(5))	|| //SHIFT_THRESHOLD
-												((uint16_t)function_ipc_my23_is_installed				!= readFromFlash(6))	|| //IPC_MY23_IS_INSTALLED
-												((uint16_t)function_route_msg_enabled					!= readFromFlash(7))	|| //ROUTE_MSG
-												((uint16_t)function_dyno_mode_master_enabled			!= readFromFlash(8))	|| //DYNO_MODE_MASTER
-												((uint16_t)function_acc_virtual_pad_enabled				!= readFromFlash(9))	|| //ACC_VIRTUAL_PAD
-												((uint16_t)function_front_brake_forcer_master			!= readFromFlash(10))	|| //FRONT_BRAKE_FORCER_MASTER
-												((uint16_t)function_4wd_disabler_enabled				!= readFromFlash(11))	|| //_4WD_DISABLER
-												((uint16_t)function_remote_start_Enabled				!= readFromFlash(12))	|| //REMOTE_START_ENABLED
-												((uint16_t)function_clear_faults_enabled				!= readFromFlash(13))	|| //CLEAR_FAULTS_ENABLED
-												((uint16_t)function_esc_tc_customizator_enabled			!= readFromFlash(14))	|| //ESC_TC_CUSTOMIZATOR_MASTER
-												((uint16_t)function_read_faults_enabled					!= readFromFlash(15))	|| //READ_FAULTS_ENABLED
-												((uint16_t)function_is_diesel_enabled					!= readFromFlash(16))	|| //IS_DIESEL
-												((uint16_t)function_regeneration_alert_enabled			!= readFromFlash(17))	|| //REGENERATION_ALERT_ENABLED
-												((uint16_t)launch_torque_threshold						!= readFromFlash(18))	|| //LAUNCH_ASSIST_THRESHOLD
-												((uint16_t)function_seatbelt_alarm_enabled				!= readFromFlash(19))	|| //SEATBELT_ALARM_DISABLED
-												((uint16_t)function_pedal_booster_enabled				!= readFromFlash(20))	|| //PEDAL_BOOSTER_ENABLED
-												((uint16_t)function_disable_odometer_blink				!= readFromFlash(21))	|| //DISABLE_ODOMETER_BLINK
-												((uint16_t)function_show_race_mask						!= readFromFlash(22))	|| //SHOW_RACE_MASK
-												((uint16_t)function_park_mirror							!= readFromFlash(23))	|| //PARK_MIRROR
-												((uint16_t)function_acc_autostart						!= readFromFlash(24))	|| //ACC_AUTOSTART
-												((uint16_t)function_close_windows_with_door_lock		!= readFromFlash(25))	|| //CLOSE_WINDOWS
-												((uint16_t)function_open_windows_with_door_lock			!= readFromFlash(26))	|| //OPEN_WINDOWS
-												((uint16_t)HAS_function_enabled							!= readFromFlash(27))	|| //HAS_VIRTUAL_PAD
-												((uint16_t)QV_exhaust_flap_function_enabled				!= readFromFlash(28))	|| //QV_EXHAUST_FLAP_FUNCTION_ENABLED
-												((uint16_t)(uint8_t)pedal_map_power						!= readFromFlash(29))	|| //PEDAL_MAP_POWER
-												((uint16_t)parkSensorsMuteFunctionEnabled				!= readFromFlash(30))	|| //FRONT_PARK_MUTE
-												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
-												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
-												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
-												((uint16_t)function_jingle_enabled						!= readFromFlash(34))	){ //JINGLE //jingle 28/11/2026
+											if(setupMenuDirty()){ //JINGLE //jingle 28/11/2026
 													//sniffer function 24/08/2026 - BEGIN
 													//the only setting here with a real hardware side effect (usb re-enumeration), so unlike every
 													//other setting above it is deliberately applied here, at save&exit, rather than immediately on
@@ -734,6 +562,8 @@ void processingMessage0x000002FA(){
 										case 18: //{'Ø',' ',' ','D','i','e','s','e','l',' ',' ',' ','P','a','r','a','m','s'},
 											function_is_diesel_enabled=!function_is_diesel_enabled;
 											total_pages_in_params_setup_dashboard_menu = function_is_diesel_enabled ? total_pages_in_dashboard_menu_diesel : total_pages_in_dashboard_menu_gasoline;
+											rebuildPageOrder(); dashboardPageIndex=stepShownPage(255,0); //another fuel, another table
+											params_setup_dashboardPageIndex=0;
 											break;
 										case 19: // {'O',' ',' ','O','d','o','m','e','t','e','r',' ','B','l','i','n','k',' '},
 											function_disable_odometer_blink=!function_disable_odometer_blink;
@@ -824,6 +654,30 @@ void processingMessage0x000002FA(){
 										case 31: //{'O',' ',' ','D','N','A',' ','M','e','m','o','r','y'} //DNA memory 18/10/2026
 											dnaMemoryFunctionEnabled=!dnaMemoryFunctionEnabled;
 											break;
+										case 33: //ECM Watch: OFF, ALL, TEMP, DTC
+											giuliaWatchMode=(giuliaWatchMode+1)%4;
+											break;
+										case 37: //EXIT NO SAVE: the stored choices come back
+											setupMenuReload();
+											setup_dashboardPageIndex=0;
+											dashboard_menu_indent_level=0;
+											break;
+										case 38: //Cold Alarm: 75, 70, 80, off
+											giuliaColdMode=(giuliaColdMode+1)%4;
+											break;
+										case 36: //4WD Note: 60s, 5s, once
+											fourWdNoteMode=(fourWdNoteMode+1)%3;
+											break;
+										case 35: //Screen Rate: 250, 200, 350, 500 ms. applied at once, kept with SAVE&EXIT
+											screenRefreshMode=(screenRefreshMode+1)%4;
+											break;
+										case 34: //Warnings: off, text, text and chime. One test chime when the chime is selected
+											warnMode=(warnMode+1)%3;
+											if(warnMode==2){
+												uint8_t tmpArrChime[1]={BhBusChimeRequest};
+												addToUARTSendQueue(tmpArrChime, 1);
+											}
+											break;
 										case 32: //{'O',' ',' ','J','i','n','g','l','e'} //jingle 28/11/2026
 											function_jingle_enabled++;
 											if(function_jingle_enabled>JINGLE_MAX_BLIPS) function_jingle_enabled=0; //rotative selection 0=disabled, 1 to 5=number of blips
@@ -842,13 +696,14 @@ void processingMessage0x000002FA(){
 									sendMainDashboardPageToSlaveBaccable();
 									break;
 								case 10: //PARAMS SETUP MENU
-									switch(params_setup_dashboardPageIndex){
-										case 0: //{'S','A','V','E','&','E','X','I','T',},
+									switch(paramsSetupPage(params_setup_dashboardPageIndex)){
+										case PAGE_MENU_SAVE: //two of them: after the combined pages and at the end
 											saveShownParamsOnflash();
+											params_setup_dashboardPageIndex=0; //next time the list starts with the combined pages
 											dashboard_menu_indent_level=0;
 											break;
 										default: //toggle hidden variable of current param
-											shownParamsArray[params_setup_dashboardPageIndex-1]=!shownParamsArray[params_setup_dashboardPageIndex-1];
+											shownParamsArray[paramsSetupPage(params_setup_dashboardPageIndex)]=!shownParamsArray[paramsSetupPage(params_setup_dashboardPageIndex)];
 											break;
 									}
 									break;

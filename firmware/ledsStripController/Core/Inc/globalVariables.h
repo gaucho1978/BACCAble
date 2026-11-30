@@ -48,7 +48,10 @@
 
 	#define ABS_FAULTS_DTC_MAX	20	//ABS DTC kept by C2 (protocol in uart.h, FAULTS ABS PROTOCOL) //readFaults ABS 10/10/2026
 	#define ABS_FAULTS_REPLY_MSGS	3	//messages sent by C2 for each C2cmdAbsFaultsGet, 2 DTC each //readFaults ABS 10/10/2026
-	#define TIMING__C1____SERIAL_TIMEOUT_REPLY_MS										250		//msec
+	#define TIMING__C1____SERIAL_TIMEOUT_REPLY_MS										120		//msec, was 250. C2 and BH reply within this time minus 50: all three boards need the same value
+	#ifndef TIMING__BH____DASHBOARD_FRAME_PAUSE_MS
+	#define TIMING__BH____DASHBOARD_FRAME_PAUSE_MS										20		//msec, was 50. Pause between the 6 frames of one line (0x090)
+	#endif
 	#define TIMING__C2_BH_SERIAL_TIMEOUT_REPLY_MS										TIMING__C1____SERIAL_TIMEOUT_REPLY_MS-50		//msec
 
 
@@ -91,6 +94,7 @@
 		#include "vuMeter.h" //this is used to control led strip through usb pin
 		#include "lowConsume.h"
 		#include "uds_parameters.h"
+		#include "warnings.h" //warnings
 		#include "elm327.h" //elm327 function 26/08/2026
 		//extern uint32_t lastReceivedCanMsgTime;
 	#endif
@@ -190,10 +194,21 @@
 		extern uint8_t dashboard_menu_indent_level;
 		extern uint8_t maxHold_enabled;
 		extern uint8_t dashboard_main_menu_array_len;
-		extern uint8_t dashboard_main_menu_array[20][DASHBOARD_MESSAGE_MAX_LENGTH];
+		extern uint8_t dashboard_main_menu_array[21][DASHBOARD_MESSAGE_MAX_LENGTH];
 		extern uint8_t setup_dashboardPageIndex;
 		extern uint8_t total_pages_in_setup_dashboard_menu;
-		extern uint8_t dashboard_setup_menu_array[33][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32]
+		extern uint8_t dashboard_setup_menu_array[39][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //Warnings, ECM Watch - was [32] //jingle 28/11/2026 - was [33]
+		extern uint8_t settingsSaveRequested; //main menu choice waiting for a flash write
+		extern uint8_t warnMode; //warnings
+		extern uint8_t screenRefreshMode; //screen rate
+		extern uint8_t fourWdNoteMode; //4WD note
+		extern uint8_t idleSpread; extern float overtakeTime; //idle page, 80-120 page
+		extern uint16_t dnaPagesND; //page by drive style
+		extern uint16_t dnaPagesAR; //page by drive style
+		extern uint8_t autoScrollMode; //auto scroll
+		extern uint32_t oil4B2LastTime; //oil warnings
+		#include "giulia_watch.h"
+		extern gw_state gw; extern uint8_t gwRunning, giuliaWatchMode, giuliaColdMode; extern float fuelFlowLh; extern uint32_t fuelFlowTime; //ECM watch
 
 		//extern uint8_t params_setup_dashboardPageIndex;
 		//extern uint8_t shownParamsArray[240];
@@ -558,6 +573,8 @@
 
 	//
 	extern uint8_t dashboardPageStringArray[DASHBOARD_MESSAGE_MAX_LENGTH]; //it contains string to print on dashboard
+	extern uint8_t dashboardPageStringNext[DASHBOARD_MESSAGE_MAX_LENGTH]; //line received while one is being written
+	extern volatile uint8_t dashboardPageStringPending;
 
 	extern float currentSpeed_km_h; //current vehicle speed
 	extern float previousSpeed_km_h; //store speed at previous loop
@@ -604,6 +621,10 @@
 	//all three high nibbles 0xA, 0xB, 0xC are valid frame starts for the receiving app's synchronization.
 	//gated to C1/C2/BH only: ACT_AS_CANABLE has no menu to trigger the function and does not need the ram
 	#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
+		#if defined(C2baccable) || defined(BHbaccable)
+			#define SNIFFER_HOST_TX					//the usb host can also send frames on the bus, see sniffer_host_tx.h
+			#include "sniffer_host_tx.h"
+		#endif
 		#define SNIFFER_FRAME_SIZE					16		//bytes per frame
 		#define SNIFFER_FRAME_COUNT					64		//frames kept in ram
 		#define SNIFFER_BUFFER_SIZE					(SNIFFER_FRAME_SIZE*SNIFFER_FRAME_COUNT) //1024 bytes, power of two: index wrap done with a mask

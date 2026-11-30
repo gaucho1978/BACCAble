@@ -184,6 +184,11 @@ void cdc_process(void){
 		//elm327_rx_byte() itself returns immediately while the mode is off. Excluded when this same cdc
 		//port is already spoken for by the SchizzaForte gateway, otherwise the same bytes would be handed
 		//to both interpreters at once.
+		//sniffer host tx - records written by the host while the sniffer runs, see sniffer_host_tx.h
+		#if defined(SNIFFER_HOST_TX)
+			if(snifferInUse) snifferHostRxBytes(buf, len);
+		#endif
+
 		#if defined(ACT_AS_ELM327) && !defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
 			for (uint32_t i = 0; i < len; i++) elm327_rx_byte(buf[i]);
 		#endif

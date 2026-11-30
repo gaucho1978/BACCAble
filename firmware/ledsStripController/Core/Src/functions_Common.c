@@ -72,17 +72,20 @@ void floatToStr(char* str, float num, uint8_t precision, uint8_t maxLen) {
             count++;
         }
         for (uint8_t j = count; j > 0; j--) {
-            if (i < maxLen - 1) {
+            if (i + j - 1 < maxLen - 1) { //the old test (i < maxLen - 1) let a number wider than the field write past the buffer
                 str[i + j - 1] = (intPart % 10) + '0';
             }
             intPart /= 10;
         }
         i += count;
+        if (i > maxLen - 1) i = maxLen - 1; //number wider than the field, keep the leading digits and stay inside the buffer
     }
 
     // Conversione della parte decimale
+    uint8_t dotWritten = 0;
     if (precision > 0 && i < maxLen - 1) {
         str[i++] = '.';
+        dotWritten = 1;
         for (uint8_t j = 0; j < precision; j++) {
             if (i < maxLen - 1) {
                 decPart *= 10;
@@ -93,7 +96,7 @@ void floatToStr(char* str, float num, uint8_t precision, uint8_t maxLen) {
     }
 
     // Rimuovere zeri finali superflui
-    if (precision > 0) {
+    if (dotWritten) { //was (precision > 0), which also ate the zeros of an integer part with no dot after it
         while (i > intStart && str[i - 1] == '0') {
             str[--i] = '\0';
         }
@@ -452,11 +455,39 @@ void snifferStart(void){
 	snifferInflightBytes=0; //sniffer tx/debug 04/10/2026 - the usb is restarted below, nothing can still be in flight
 	snifferDroppedFrames=0;
 	snifferLastFlushTime=currentTime;
+	#if defined(SNIFFER_HOST_TX)
+		snifferHostReset(); //every session starts disarmed
+	#endif
 	snifferUsbStartRequested=1;
 	snifferInUse=1;
 	snifferActivationConfirmed=0;
 	snifferActivationTime=currentTime; //starts the host detection window (SNIFFER_ACTIVATION_TIMEOUT_MS), checked by snifferCheckActivationTimeout()
 }
+
+//sniffer host tx - frames asked by the usb host, see sniffer_host_tx.h. C2 and BH only: C1 has no ram left
+//for it and its usb port is shared with the ELM327 interpreter.
+#if defined(SNIFFER_HOST_TX)
+uint8_t snifferHostSendFrame(uint32_t id, uint8_t extended, uint8_t dlc, const uint8_t *data){
+	CAN_TxHeaderTypeDef snifferHostHeader={0};
+	uint8_t snifferHostData[8];
+	uint8_t snifferHostIndex;
+	if(extended){
+		snifferHostHeader.IDE=CAN_ID_EXT;
+		snifferHostHeader.ExtId=id;
+	}else{
+		snifferHostHeader.IDE=CAN_ID_STD;
+		snifferHostHeader.StdId=id;
+	}
+	snifferHostHeader.RTR=CAN_RTR_DATA;
+	snifferHostHeader.DLC=dlc;
+	for(snifferHostIndex=0; snifferHostIndex<8; snifferHostIndex++) snifferHostData[snifferHostIndex]=data[snifferHostIndex];
+	return (can_tx(&snifferHostHeader, snifferHostData)==HAL_OK); //sent by can_process(), which also copies it back to the host as a 0xB record
+}
+
+void snifferHostAck(uint16_t code, uint32_t value1, uint32_t value2){
+	snifferPushDebug(code, 2, value1, value2);
+}
+#endif
 
 //Fully powers usb down: releases the D+ pull-up, tears down the class and the low level driver, and (on
 //C2/BH) tells C1 this board's usb is no longer configured. This blocks for up to ~260ms (HAL_Delay plus the
