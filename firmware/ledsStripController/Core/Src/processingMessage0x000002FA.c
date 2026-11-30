@@ -296,6 +296,7 @@ void processingMessage0x000002FA(){
 						break;
 				case 0x10: // button released
 					if(wheelPressedButtonID==0x89 && baccableDashboardMenuVisible==1){ //we pressed RES for at least one instant, then we released before 2 seconds, therefore we want to enter inside dashboard menu (will work only if menu is visible)
+						menuTitleClear(); //the row, never a group name, is on screen when a value changes
 
 						if(dashboard_menu_indent_level==0){
 							switch(main_dashboardPageIndex){
@@ -658,6 +659,14 @@ void processingMessage0x000002FA(){
 											break;
 										case 33: //ECM Watch: OFF, ALL, TEMP, DTC
 											giuliaWatchMode=(giuliaWatchMode+1)%4;
+											break;
+										case 37: //EXIT NO SAVE: the stored choices come back
+											setupMenuReload();
+											setup_dashboardPageIndex=0;
+											dashboard_menu_indent_level=0;
+											break;
+										case 38: //Cold Alarm: 75, 70, 80, off
+											giuliaColdMode=(giuliaColdMode+1)%4;
 											break;
 										case 36: //4WD Note: 60s, 5s, once
 											fourWdNoteMode=(fourWdNoteMode+1)%3;

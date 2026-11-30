@@ -200,15 +200,17 @@ int main(void){
 	  int ok=back[58]==1 && back[66]==1 && back[61]==0 && w[29]==0; if(!ok) fails++; printf("%s visibility: all page bits are stored with either fuel\n",ok?"ok  ":"FAIL"); }
 	{ int ok=1; uint8_t seen[64]; //menu order tables: every row once, groups never go back
 	  memset(seen,0,64); for(int i=0;i<MAIN_MENU_ROWS;i++){ ok&=(mainMenuOrder[i]<MAIN_MENU_ROWS && !seen[mainMenuOrder[i]]); seen[mainMenuOrder[i]]=1; if(i) ok&=(mainMenuGroup[i]>=mainMenuGroup[i-1]); }
-	  memset(seen,0,64); for(int i=0;i<SETUP_MENU_ROWS;i++){ ok&=(setupMenuOrder[i]<SETUP_MENU_ROWS && !seen[setupMenuOrder[i]]); seen[setupMenuOrder[i]]=1; if(i) ok&=(setupMenuGroup[i]>=setupMenuGroup[i-1] && setupMenuGroup[i]<5); }
+	  memset(seen,0,64); for(int i=0;i<SETUP_MENU_ROWS;i++){ ok&=(setupMenuOrder[i]<SETUP_MENU_ROWS && !seen[setupMenuOrder[i]]); seen[setupMenuOrder[i]]=1; if(i) ok&=(setupMenuGroup[i]>=setupMenuGroup[i-1] && setupMenuGroup[i]<SETUP_MENU_GROUPS); }
 	  ok&=(mainMenuOrder[0]==0 && mainMenuOrder[1]==1 && setupMenuOrder[0]==0);
 	  if(!ok) fails++; printf("%s menu order: every row once, groups in order\n",ok?"ok  ":"FAIL"); }
 	{ const uint8_t grp[8]={0,0,1,1,1,2,2,3}; const uint8_t vis[8]={1,1,0,1,1,1,0,1}; int ok=1;
 	  ok&=(navStep(vis,8,1,1)==3 && navStep(vis,8,3,-1)==1 && navStep(vis,8,7,1)==0 && navStep(vis,8,0,-1)==7 && navStep(NULL,8,5,1)==6);
-	  ok&=(navJump(grp,vis,8,0,1,8)==3 && navJump(grp,vis,8,3,1,8)==5 && navJump(grp,vis,8,5,1,8)==7 && navJump(grp,vis,8,7,1,8)==0);
-	  ok&=(navJump(grp,vis,8,4,-1,8)==3 && navJump(grp,vis,8,3,-1,8)==0 && navJump(grp,vis,8,0,-1,8)==7 && navJump(grp,vis,8,7,-1,8)==5);
-	  ok&=(navJump(grp,NULL,8,2,1,1)==3 && navJump(grp,NULL,8,4,-1,1)==3); //never more than maxSteps
-	  { const uint8_t none[8]={0}; ok&=(navStep(none,8,4,1)==4 && navJump(grp,none,8,4,1,8)==4 && navJump(grp,none,8,4,-1,8)==4); }
+	  ok&=(navJump(grp,vis,8,0,1,1,8)==3 && navJump(grp,vis,8,3,1,1,8)==5 && navJump(grp,vis,8,5,1,1,8)==7 && navJump(grp,vis,8,7,1,1,8)==0);
+	  ok&=(navJump(grp,vis,8,4,-1,1,8)==3 && navJump(grp,vis,8,3,-1,1,8)==0 && navJump(grp,vis,8,0,-1,1,8)==7 && navJump(grp,vis,8,7,-1,1,8)==5);
+	  ok&=(navJump(grp,NULL,8,2,1,1,1)==3 && navJump(grp,NULL,8,4,-1,1,1)==3); //never more than maxSteps
+	  { const uint8_t fam[10]={1,2,2,3,4,4,4,5,6,7}; ok&=(navJump(fam,NULL,10,0,1,5,10)==7 && navJump(fam,NULL,10,0,1,3,10)==3 && navJump(fam,NULL,10,9,-1,5,10)==4 && navJump(fam,NULL,10,0,1,5,3)==3);
+	    uint8_t t[13]; t[12]=0; navTitle(t,12,"CAR"); ok&=!strcmp((char*)t,"== CAR ==   "); } //at least minSteps, then the next family start
+	  { const uint8_t none[8]={0}; ok&=(navStep(none,8,4,1)==4 && navJump(grp,none,8,4,1,1,8)==4 && navJump(grp,none,8,4,-1,1,8)==4); }
 	  { uint8_t i,c; navPosition(NULL,vis,8,4,&i,&c); ok&=(i==4 && c==6); navPosition(grp,vis,8,4,&i,&c); ok&=(i==2 && c==2); navPosition(grp,NULL,8,6,&i,&c); ok&=(i==2 && c==2); }
 	  { uint8_t t[7]; memset(t,' ',6); t[6]=0; navTail(t,'S',2,10); ok&=!strcmp((char*)t," S2/10"); memset(t,0,6); navTail(t,' ',12,13); ok&=!strcmp((char*)t," 12/13"); memset(t,' ',6); navTail(t,'D',14,14); ok&=!strcmp((char*)t,"D14/14");
 	    memset(t,' ',6); t[0]='x'; navTail(t,'S',1,2); ok&=!strcmp((char*)t,"x     "); }

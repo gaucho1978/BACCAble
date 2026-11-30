@@ -38,6 +38,8 @@
 	uint8_t paramsMenuJump(uint8_t pos, int8_t dir);
 	uint8_t menuConfirm(uint8_t row);
 	uint8_t setupMenuDirty(void);
+	void setupMenuReload(void);
+	void menuTitleClear(void);
 	//with 24 characters the senders that fill only the first 18 would leave the end of the previous line
 	#if DASHBOARD_MESSAGE_MAX_LENGTH>18
 		#define UART_TX_CLEAR_TAIL() memset(&uartTxMsg[19],' ',DASHBOARD_MESSAGE_MAX_LENGTH-18)

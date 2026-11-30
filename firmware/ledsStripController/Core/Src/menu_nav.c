@@ -12,11 +12,14 @@ const uint8_t mainMenuGroup[MAIN_MENU_ROWS]={0,0, 1,1,1,1,1,     2,2,2,2,2,2,2,2
 //7 Regen. Alert, 8 Seatbelt Alarm, 9 Route Messages, 10 ESC/TC Custom., 11 Dyno, 12 ACC Virtual Pad, 13 Brakes Override,
 //14 4WD Disabler, 15 Clear Faults, 16 Read Faults, 17 Remote Start, 18 Diesel Params, 19 Odometer Blink, 20 Pedal Booster,
 //21 Pedal Power, 22 Park Mirror, 23 ACC Autostart, 24 Close Windows, 25 Open Windows, 26 HAS Virtual Pad, 27 Exhaust Flap,
-//28 Front Park Mute, 29 SNIFFER, 30 ELM327, 31 DNA Memory, 32 Jingle, 33 ECM Watch, 34 Warnings, 35 Screen Rate, 36 4WD Note.
-//Groups: 0 SAVE&EXIT, 1 screen, 2 drive, 3 comfort, 4 service.
-const uint8_t setupMenuOrder[SETUP_MENU_ROWS]={0, 35,34,33,36,4,5,9,6,7,18, 1,31,2,20,21,10,11,14,13,12,23,26,27,32, 8,22,24,25,28,19,3, 15,16,17,29,30};
-const uint8_t setupMenuGroup[SETUP_MENU_ROWS]={0, 1,1,1,1,1,1,1,1,1,1,      2,2,2,2,2,2,2,2,2,2,2,2,2,2,              3,3,3,3,3,3,3,     4,4,4,4,4};
-const char setupGroupLetter[5]={' ','S','D','C','V'};
+//28 Front Park Mute, 29 SNIFFER, 30 ELM327, 31 DNA Memory, 32 Jingle, 33 ECM Watch, 34 Warnings, 35 Screen Rate, 36 4WD Note,
+//37 EXIT NO SAVE, 38 Cold Alarm.
+//Groups: 0 the two exits, 1 screen, 2 engine, 3 assistants, 4 comfort, 5 service.
+const uint8_t setupMenuOrder[SETUP_MENU_ROWS]={0,37, 35,34,33,36,38,4,5,9,6,7,18, 1,31,2,20,21,27,32, 10,11,14,13,12,23,26, 8,22,24,25,28,19,3, 15,16,17,29,30};
+const uint8_t setupMenuGroup[SETUP_MENU_ROWS]={0,0,  1,1,1,1,1,1,1,1,1,1,1,        2,2,2,2,2,2,2,       3,3,3,3,3,3,3,        4,4,4,4,4,4,4,       5,5,5,5,5};
+const char setupGroupLetter[SETUP_MENU_GROUPS]={' ','S','E','A','C','V'};
+const char * const setupGroupName[SETUP_MENU_GROUPS]={"","SCREEN","ENGINE","ASSIST","COMFORT","SERVICE"};
+const char * const mainGroupName[MAIN_MENU_GROUPS]={"","SCREEN","CAR","SETUP","SERVICE"};
 
 static uint8_t shown(const uint8_t *vis, uint8_t pos){ return vis==NULL || vis[pos]; }
 
@@ -36,36 +39,32 @@ uint8_t navStep(const uint8_t *vis, uint8_t n, uint8_t pos, int8_t dir){
 	return pos; //nothing else is shown
 }
 
-//first shown position of the group of pos, going back at most maxSteps shown positions
-static uint8_t groupStart(const uint8_t *group, const uint8_t *vis, uint8_t pos, uint8_t maxSteps){
-	uint8_t start=pos, steps=0;
-	for(uint8_t p=pos; p>0 && steps<maxSteps; ){
-		p--;
-		if(group[p]!=group[pos]) break;
-		if(shown(vis,p)){ start=p; steps++; }
-	}
-	return start;
-}
-
-uint8_t navJump(const uint8_t *group, const uint8_t *vis, uint8_t n, uint8_t pos, int8_t dir, uint8_t maxSteps){
+uint8_t navJump(const uint8_t *group, const uint8_t *vis, uint8_t n, uint8_t pos, int8_t dir, uint8_t minSteps, uint8_t maxSteps){
 	if(n==0) return 0;
 	if(pos>=n) pos=0;
-	if(dir>0){
-		uint8_t p=pos;
-		for(uint8_t k=0;k<maxSteps;k++){
-			uint8_t q=navStep(vis,n,p,1);
+	uint8_t p=pos;
+	for(uint8_t k=1;k<=maxSteps;k++){
+		uint8_t q=navStep(vis,n,p,dir);
+		if(q==p) return p; //nothing else is shown
+		if(dir>0){
 			if(q<=p) return q; //wrapped: the list starts again
+			uint8_t boundary=(group[q]!=group[p]);
 			p=q;
-			if(group[p]!=group[pos]) return p;
+			if(boundary && k>=minSteps) return p;
+		}else{
+			p=q;
+			uint8_t prev=navStep(vis,n,p,-1);
+			if((prev>=p || group[prev]!=group[p]) && k>=minSteps) return p; //first shown row of the list or of its group
 		}
-		return p;
 	}
-	uint8_t start=groupStart(group,vis,pos,maxSteps);
-	if(start!=pos) return start;
-	uint8_t q=navStep(vis,n,pos,-1);
-	if(q==pos) return pos;
-	if(maxSteps<=1) return q;
-	return groupStart(group,vis,q,(uint8_t)(maxSteps-1));
+	return p;
+}
+
+void navTitle(uint8_t *line, uint8_t len, const char *name){
+	uint8_t n=0;
+	for(uint8_t i=0;i<len;i++) line[i]=' ';
+	const char *parts[3]={"== ",name," =="};
+	for(uint8_t k=0;k<3;k++) for(const char *c=parts[k]; *c && n<len; c++) line[n++]=(uint8_t)*c;
 }
 
 void navPosition(const uint8_t *group, const uint8_t *vis, uint8_t n, uint8_t pos, uint8_t *index, uint8_t *count){

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Main menu functions: Hold Mode, Auto Scroll, Cold Alarm with its deferred save, Params Setup list, the jingle row."""
+"""Main menu functions: Hold Mode, Auto Scroll with its deferred save, Params Setup list, the jingle row."""
 import sys, os, struct
 from car import Sim
 out, n = sys.argv[1], int(sys.argv[2])
@@ -44,11 +44,11 @@ for _, x in s.lines[i:]:
 check(3 <= len(pages) <= 9, 'Auto Scroll 3 s changes the page: %d different lines in 10.5 s' % len(pages))
 s.press(0x90, 120); s.run(600); goto(s, 'Auto Scroll')
 while 'OFF' not in s.line(): enter(s)
-# Cold Alarm: change, deferred save only with the engine stopped
-goto(s, 'Cold Alarm'); w0 = s.flash_writes['C1']; a = enter(s); s.run(3000)
-check(s.flash_writes['C1'] == w0, 'Cold Alarm changed to %s: no flash write while the engine runs' % a.strip())
+# a main menu choice is written to flash only with the engine stopped
+goto(s, 'Auto Scroll'); w0 = s.flash_writes['C1']; a = enter(s); s.run(3000)
+check(s.flash_writes['C1'] == w0, 'Auto Scroll changed to %s: no flash write while the engine runs' % a.strip()[:15])
 s.rpm = 0; s.run(3000)
-check(s.flash_writes['C1'] == w0 + 1 and slot(s, 39) == 1, 'engine stopped: one flash write, slot 39 = %d' % slot(s, 39))
+check(s.flash_writes['C1'] == w0 + 1 and slot(s, 37) == 1, 'engine stopped: one flash write, slot 37 = %d' % slot(s, 37))
 check(slot(s, 16) == 0 and slot(s, 34) == 0xFFFF, 'other slots untouched by the deferred save (slot 16 = %d, slot 34 = 0x%04X)' % (slot(s, 16), slot(s, 34)))
 s.rpm = 800; s.run(7000)
 check(not s.resets and s.collisions == 0, 'no reset, no serial collision')

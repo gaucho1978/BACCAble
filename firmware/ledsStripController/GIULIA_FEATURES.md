@@ -49,18 +49,20 @@ Press RES to change an entry.
 - `DNA x: ...` binds the last shown parameter page to the current drive style, or removes the binding if that page is already bound. The bound page opens when the drive style changes.
 - `Auto Scroll`: off, 3, 5 or 10 s. It runs with the parameter page on screen, the engine running and Hold Mode off.
 - `ECM DTC`: stored and new engine fault count, press to acknowledge (petrol only). It needs `ECM Watch` set to all or faults.
-- `Cold Alarm`: coolant limit 75, 70, 80 C or off (petrol only).
+- `Cold Alarm` (setup menu, group S): coolant limit 75, 70, 80 C or off. Kept with SAVE&EXIT.
 
-The drive style pages, `Auto Scroll` and `Cold Alarm` are written to flash when the engine is not running. This write changes only those settings: Setup menu changes still need `SAVE&EXIT`.
+The drive style pages and `Auto Scroll` are written to flash when the engine is not running. This write changes only those settings: Setup menu changes still need `SAVE&EXIT`.
 
 ## Menu order, groups and jumps
 
 The rows keep their numbers in the code. `menu_nav.c` holds the order they are shown in and the group of each row.
 
-- Main menu order: `Show Parameters`, then `Hold Mode`, `Auto Scroll`, `DNA` page, `ECM DTC`, `Cold Alarm`, then the car functions (`Immobilizer`, the toggles, `Play Jingle`), the two setup menus, and last `Read Faults`, `Clear Faults`, `Save Log to File`, `Reset Statistics`.
-- Setup menu: `SAVE&EXIT`, then four groups. S screen (10 rows), D drive (14), C comfort (7), V service (5).
+- Main menu order: `Show Parameters`, then `Hold Mode`, `Auto Scroll`, `DNA` page, `ECM DTC`, then the car functions (`Immobilizer`, the toggles, `Play Jingle`), the two setup menus, and last `Read Faults`, `Clear Faults`, `Save Log to File`, `Reset Statistics`.
+- Setup menu: `SAVE&EXIT`, `EXIT NO SAVE`, then five groups. S screen (11 rows, with `Cold Alarm`), E engine (7), A assistants (7), C comfort (7), V service (5).
+- `EXIT NO SAVE` brings the stored choices back and tells C2 and BH again which functions are on. Nothing is written to flash.
+- After a strong press down the name of the group is shown for one second: `== ENGINE ==`.
 - Strong press down goes to the first row of the next group. Strong press up goes to `Show Parameters` in the main menu and to `SAVE&EXIT` in the setup menu. The wheel button passes the light position first: that step is taken back before the jump.
-- On the parameter pages and in Params Setup the strong press goes to the next block (5, 4, 3, 2 values, one value), 10 rows at most. It used to move 10 rows.
+- On the parameter pages and in Params Setup the strong press goes to the next block (5, 4, 3, 2 values), 10 rows at most. Among the pages of one value it moves 5 to 10 pages and stops where a family of names starts (OIL, BATT, Spark). It used to move 10 rows.
 - With the 24 character line the last six characters show the position: `2/12` in the main menu, `S2/10` in the setup menu (group letter, row, rows of the group).
 - `SAVE&EXIT*` shows a star while a setup choice differs from what is stored.
 - `Clear Faults` and `Reset Statistics` ask for a second press: the first one shows `RES again=confirm` for 3 s.

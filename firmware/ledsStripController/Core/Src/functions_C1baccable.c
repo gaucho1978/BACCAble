@@ -40,7 +40,8 @@
 			case 11: return HAS_function_enabled!=0;
 			case 12: return QV_exhaust_flap_function_enabled!=0;
 			case 16: return function_jingle_enabled!=0;
-			case 18: case 19: return function_is_diesel_enabled==0; //watchdog rows: gasoline only
+			case 18: return function_is_diesel_enabled==0; //ECM DTC: gasoline only
+			case 19: return 0; //Cold Alarm is in the setup menu now
 			default: return 1;
 		}
 	}
@@ -48,38 +49,67 @@
 		for(uint8_t i=0;i<MAIN_MENU_ROWS;i++) navVis[i]=mainRowShown(mainMenuOrder[i]);
 		return navFind(mainMenuOrder,MAIN_MENU_ROWS,row);
 	}
+	//group name shown for a moment after a strong press down
+	static uint32_t navTitleUntil=0; static const char *navTitleName="";
+	void menuTitleClear(void){ navTitleUntil=0; }
+	static void menuTitleSet(const char *name){ navTitleName=name; navTitleUntil=currentTime+1000; if(navTitleUntil==0) navTitleUntil=1; }
+	static uint8_t menuTitleSend(void){
+		if(navTitleUntil==0) return 0;
+		if((int32_t)(navTitleUntil-currentTime)<=0){ navTitleUntil=0; return 0; }
+		navTitle(&uartTxMsg[1],DASHBOARD_MESSAGE_MAX_LENGTH,navTitleName);
+		addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
+		return 1;
+	}
 	//delta 1, -1: next and previous row. NAV_NEXT_GROUP: first row of the next group. NAV_HOME: Show Parameters
 	uint8_t mainMenuMove(uint8_t row, int8_t delta){
 		uint8_t pos=mainMenuVis(row);
+		navTitleUntil=0;
 		if(delta==NAV_HOME) return 1;
-		pos=(delta==NAV_NEXT_GROUP) ? navJump(mainMenuGroup,navVis,MAIN_MENU_ROWS,pos,1,MAIN_MENU_ROWS) : navStep(navVis,MAIN_MENU_ROWS,pos,delta);
+		if(delta==NAV_NEXT_GROUP){
+			pos=navJump(mainMenuGroup,navVis,MAIN_MENU_ROWS,pos,1,1,MAIN_MENU_ROWS);
+			if(mainMenuGroup[pos]) menuTitleSet(mainGroupName[mainMenuGroup[pos]]);
+		}else pos=navStep(navVis,MAIN_MENU_ROWS,pos,delta);
 		return mainMenuOrder[pos];
 	}
 	//same for the setup menu, NAV_HOME is SAVE&EXIT
 	uint8_t setupMenuMove(uint8_t row, int8_t delta){
 		uint8_t pos=navFind(setupMenuOrder,SETUP_MENU_ROWS,row);
+		navTitleUntil=0;
 		if(delta==NAV_HOME) return 0;
-		pos=(delta==NAV_NEXT_GROUP) ? navJump(setupMenuGroup,NULL,SETUP_MENU_ROWS,pos,1,SETUP_MENU_ROWS) : navStep(NULL,SETUP_MENU_ROWS,pos,delta);
+		if(delta==NAV_NEXT_GROUP){
+			pos=navJump(setupMenuGroup,NULL,SETUP_MENU_ROWS,pos,1,1,SETUP_MENU_ROWS);
+			if(setupMenuGroup[pos]) menuTitleSet(setupGroupName[setupMenuGroup[pos]]);
+		}else pos=navStep(NULL,SETUP_MENU_ROWS,pos,delta);
 		return setupMenuOrder[pos];
 	}
-	//parameter pages: first shown page of the next block (5, 4, 3, 2 values, one value), 10 pages at most
+	//block of a parameter page: its number of values, or for a page of one value the family of its name (first three
+	//characters: OIL, BAT, Spa...), so a jump stops where a family starts
+	static uint8_t pageBlock(uint8_t page){
+		const uds_params_couple_element *p=&uds_params_array[function_is_diesel_enabled][page];
+		uint8_t c=pageValueCount(p);
+		if(c>1) return c;
+		return (uint8_t)(16+(((uint8_t)p->name[0]*7u+(uint8_t)p->name[1]*3u+(uint8_t)p->name[2])%200u));
+	}
+	//parameter pages: first shown page of the next block (5, 4, 3, 2 values). Pages of one value: 5 to 10 pages, up to the
+	//start of a family
 	uint8_t jumpShownPage(uint8_t cur, int8_t dir){
 		uint8_t n=total_pages_in_params_setup_dashboard_menu, pos=0;
 		for(uint8_t i=0;i<n;i++){
 			navVis[i]=shownParamsArray[pageOrder[i]]!=0;
-			navGrp[i]=pageValueCount(&uds_params_array[function_is_diesel_enabled][pageOrder[i]]);
+			navGrp[i]=pageBlock(pageOrder[i]);
 			if(pageOrder[i]==cur) pos=i;
 		}
-		return pageOrder[navJump(navGrp,navVis,n,pos,dir,10)];
+		return pageOrder[navJump(navGrp,navVis,n,pos,dir,(navGrp[pos]>=16) ? 5 : 1,10)];
 	}
 	//Params Setup list: same blocks, each SAVE & EXIT row is a block of its own
 	uint8_t paramsMenuJump(uint8_t pos, int8_t dir){
 		uint8_t n=(uint8_t)(total_pages_in_params_setup_dashboard_menu+2);
 		for(uint8_t i=0;i<n;i++){
 			uint8_t e=paramsSetupPage(i);
-			navGrp[i]=(e==PAGE_MENU_SAVE) ? (uint8_t)(100+i) : pageValueCount(&uds_params_array[function_is_diesel_enabled][e]);
+			navGrp[i]=(e==PAGE_MENU_SAVE) ? (uint8_t)(254+(i&1)) : pageBlock(e);
 		}
-		return navJump(navGrp,NULL,n,pos,dir,10);
+		if(pos>=n) pos=0;
+		return navJump(navGrp,NULL,n,pos,dir,(navGrp[pos]>=16 && navGrp[pos]<254) ? 5 : 1,10);
 	}
 	//Reset Statistics and Clear Faults ask for a second press within 3 s
 	static uint8_t confirmRow=0; static uint32_t confirmTime=0;
@@ -136,12 +166,8 @@
 		udsAwaitingReply=0;
 		udsRoundLeft=0;
 	}
-	void C1baccableInitCheck(){
-		#ifndef DISABLE_LOW_CONSUME
-			lowConsume_init();
-		#endif
-		immobilizerEnabled = (uint8_t)readFromFlash(1);  //parameter1 stored in ram, so that we can get it. By default Immo is enabled
-		if(immobilizerEnabled) executeDashboardBlinks=2; //shows the user that the immobilizer is active (or not)
+	//every choice of the setup menu, as stored. Used at start and by EXIT NO SAVE
+	static void loadSetupChoices(void){
 		function_smart_disable_start_stop_enabled=(uint8_t)readFromFlash(2);  //parameter2 stored in ram, so that we can get it. By default S&S is enabled
 		function_led_strip_controller_enabled=(uint8_t)readFromFlash(3); //By default led is disabled
 		function_shift_indicator_enabled=(uint8_t)readFromFlash(4); //By default it is disabled
@@ -174,6 +200,29 @@
 		pedal_map_power=(int8_t)(uint8_t)readFromFlash(29);
 		parkSensorsMuteFunctionEnabled=(uint8_t)readFromFlash(30);
 		snifferFunctionEnabled=(uint8_t)readFromFlash(31); //sniffer function 24/08/2026
+		elm327FunctionEnabled=(uint8_t)readFromFlash(32);
+		dnaMemoryFunctionEnabled=(uint8_t)readFromFlash(33); //read again at every wake up, see dnaMemoryProcess() //DNA memory 18/10/2026
+		warnMode=(uint8_t)readFromFlash(40); //warnings, slot 34 belongs to the jingle
+		screenRefreshMode=(uint8_t)readFromFlash(41); //screen rate
+		fourWdNoteMode=(uint8_t)readFromFlash(42); //4WD note
+		giuliaWatchMode=(uint8_t)readFromFlash(38); giuliaColdMode=(uint8_t)readFromFlash(39); //ECM watch
+		function_jingle_enabled=(uint8_t)readFromFlash(34); //jingle 28/11/2026
+	}
+	//EXIT NO SAVE: the stored choices come back, the other two boards are told again which functions are on
+	void setupMenuReload(void){
+		uint8_t wasDiesel=function_is_diesel_enabled;
+		loadSetupChoices();
+		if(function_is_diesel_enabled!=wasDiesel){ rebuildPageOrder(); dashboardPageIndex=stepShownPage(255,0); }
+		allProcessorsWakeupTime=currentTime;
+		instructSlaveBoardsTriggerEnabled=1;
+	}
+	void C1baccableInitCheck(){
+		#ifndef DISABLE_LOW_CONSUME
+			lowConsume_init();
+		#endif
+		immobilizerEnabled = (uint8_t)readFromFlash(1);  //parameter1 stored in ram, so that we can get it. By default Immo is enabled
+		if(immobilizerEnabled) executeDashboardBlinks=2; //shows the user that the immobilizer is active (or not)
+		loadSetupChoices(); //slots 2..34 and 38..42
 		//started here, at boot, so that snifferInUse blocks low consume straight away: lowConsume_process() runs
 		//at the top of C1baccablePeriodicCheck() and its inactivity timeout (3500ms) expires 2ms BEFORE the
 		//instructSlaveBoardsTriggerEnabled block below (3502ms), so anything that only sets snifferInUse down
@@ -184,16 +233,9 @@
 		//detection window: the baccable keeps working normally until a host actually enumerates us (see
 		//elm327CheckActivationTimeout()). The two modes share the single usb cdc port, so they are mutually
 		//exclusive: the setup menu already clears one when the other is enabled, this is just the safety net.
-		elm327FunctionEnabled=(uint8_t)readFromFlash(32);
-		dnaMemoryFunctionEnabled=(uint8_t)readFromFlash(33); //read again at every wake up, see dnaMemoryProcess() //DNA memory 18/10/2026
-		warnMode=(uint8_t)readFromFlash(40); //warnings, slot 34 belongs to the jingle
-		screenRefreshMode=(uint8_t)readFromFlash(41); //screen rate
-		fourWdNoteMode=(uint8_t)readFromFlash(42); //4WD note
 		dnaPagesND=readFromFlash(35); //page by drive style
 		dnaPagesAR=readFromFlash(36); //page by drive style
 		autoScrollMode=(uint8_t)readFromFlash(37); //auto scroll
-		giuliaWatchMode=(uint8_t)readFromFlash(38); giuliaColdMode=(uint8_t)readFromFlash(39); //ECM watch
-		function_jingle_enabled=(uint8_t)readFromFlash(34); //jingle 28/11/2026
 		if(elm327FunctionEnabled && snifferFunctionEnabled==0) elm327Start();
 		//arise trigger to notify enabled functions to slave boards with dedicated messages,after some seconds
 		allProcessorsWakeupTime=currentTime;
@@ -1136,6 +1178,7 @@
 			return;
 		}
 
+		if(dashboard_menu_indent_level==0 && menuTitleSend()) return; //group name after a jump
 		if(dashboard_menu_indent_level==0 && warnOverlay(currentTime,&uartTxMsg[1])){ //warning over the main menu
 			addToUARTSendQueue(uartTxMsg, UART_BUFFER_SIZE);
 			return;
@@ -1469,6 +1512,7 @@
 		uartTxMsg[0]= BhBusIDparamString; UART_TX_CLEAR_TAIL();//first char shall be a # to talk with slave canable connected to BH can bus
 
 		char tmpfloatString[5]; //temp array for shift and launch threshods
+		if(menuTitleSend()) return; //group name after a jump
 		//update records if required
 		switch(setup_dashboardPageIndex){
 			case 0: //{'S','A','V','E','&','E','X','I','T',},
@@ -1742,6 +1786,13 @@
 				break;
 			case 33: //"ECM Watch: ALL"
 				memcpy(&dashboard_setup_menu_array[33][11], giuliaWatchMode==1 ? "ALL " : (giuliaWatchMode==2 ? "TEMP" : (giuliaWatchMode==3 ? "DTC " : "OFF ")), 4);
+				break;
+			case 38: //"Cold Alarm 75°C"
+				if(gwColdLimit(giuliaColdMode)){
+					dashboard_setup_menu_array[38][11]=(uint8_t)('0'+gwColdLimit(giuliaColdMode)/10);
+					dashboard_setup_menu_array[38][12]=(uint8_t)('0'+gwColdLimit(giuliaColdMode)%10);
+					dashboard_setup_menu_array[38][13]=0xB0; dashboard_setup_menu_array[38][14]='C';
+				}else memcpy(&dashboard_setup_menu_array[38][11],"OFF ",4);
 				break;
 			case 36: //"4WD Note 60s"
 				memcpy(&dashboard_setup_menu_array[36][9], fourWdNoteMode==1 ? "5s  " : (fourWdNoteMode==2 ? "once" : "60s "), 4);

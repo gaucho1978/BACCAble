@@ -152,8 +152,8 @@ const char *FW_VERSION=_FW_VERSION;
 
 	};
 	uint8_t setup_dashboardPageIndex=0;
-	uint8_t total_pages_in_setup_dashboard_menu=37; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31 //jingle 28/11/2026 - was 32 //ECM Watch, Warnings - was 33
-	uint8_t dashboard_setup_menu_array[37][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32] //ECM Watch, Warnings - was [33]
+	uint8_t total_pages_in_setup_dashboard_menu=39; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31 //jingle 28/11/2026 - was 32 //ECM Watch, Warnings - was 33
+	uint8_t dashboard_setup_menu_array[39][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32] //ECM Watch, Warnings - was [33]
 			{'S','A','V','E','&','E','X','I','T',' ',' ',' ',' ',' ',' ',' ',' ',' '},
 			{'O',' ',' ','S','t','a','r','t','&','S','t','o','p',' ',' ',' ',' ',' '},
 			{'L','a','u','n','c','h','T','o','r','q','u','e',' ','1','0','0','N','m'},
@@ -191,6 +191,8 @@ const char *FW_VERSION=_FW_VERSION;
 			{'O',' ',' ','W','a','r','n','i','n','g','s',' ',' ',' ',' ',' ',' ',' '}, //index 34
 			{'S','c','r','e','e','n',' ','R','a','t','e',' ','2','5','0','m','s',' '}, //index 35
 			{'4','W','D',' ','N','o','t','e',' ','6','0','s',' ',' ',' ',' ',' ',' '}, //index 36
+			{'E','X','I','T',' ','N','O',' ','S','A','V','E',' ',' ',' ',' ',' ',' '}, //index 37
+			{'C','o','l','d',' ','A','l','a','r','m',' ','7','5',' ',' ',' ',' ',' '}, //index 38
 
 		};
 
