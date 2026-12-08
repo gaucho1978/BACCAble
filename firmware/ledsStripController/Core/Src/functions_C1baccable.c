@@ -172,7 +172,7 @@
 				tmpArr0[2]=0x92;
 				tmpArr0[3]=128+pedal_map_power_adapted;		//amplitude
 				tmpArr0[4]=128;		//width
-				tmpArr0[5]=154;		//position
+				tmpArr0[5]=154;		//position (corresponds on excel to around 0,2)
 				break;
 			case 5: //D Map
 				//prepare power amplification factor
@@ -185,7 +185,7 @@
 				tmpArr0[2]=0xdb;
 				tmpArr0[3]=192+pedal_map_power_adapted;		//amplitude
 				tmpArr0[4]=128;		//width
-				tmpArr0[5]=154;		//position
+				tmpArr0[5]=167;		//position corresponds on excel to around 0,3)
 				break;
 			case 6: //R map
 				//prepare power amplification factor
@@ -198,7 +198,7 @@
 				tmpArr0[2]=0x24;
 				tmpArr0[3]=230+pedal_map_power_adapted;		//amplitude
 				tmpArr0[4]=128;		//width
-				tmpArr0[5]=154;		//position
+				tmpArr0[5]=167;		//position
 				break;
 			case 2: //bypass
 			default: //bypass
