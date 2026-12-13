@@ -358,7 +358,8 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 
 					case BhBusIDparamString: //message directed to baccable connected to BH bus in order to transfer a parameter to print
 						#if defined(BHbaccable)
-							memcpy(&dashboardPageStringArray[0], &rxBuffer[1], DASHBOARD_MESSAGE_MAX_LENGTH); //copy array that we will use in the main
+							memcpy(&dashboardPageStringNext[0], &rxBuffer[1], DASHBOARD_MESSAGE_MAX_LENGTH); //taken by the main loop between two writes
+							dashboardPageStringPending=1;
 
 							if(ESCandTCinversion){ //if esc/tc is active, don't show baccable menu
 								requestToSendOneFrame=0;
@@ -729,6 +730,12 @@ void addToUARTSendQueueDuringInterrupt(const uint8_t *data, size_t length) {
 		memset(tx_queue->tx_buffer[tx_queue->tail], 0x20, UART_BUFFER_SIZE);
 		if (length>UART_BUFFER_SIZE) length= UART_BUFFER_SIZE;
 		memcpy(tx_queue->tx_buffer[tx_queue->tail], data, length);
+		#if defined(C1baccable) && DASHBOARD_MESSAGE_MAX_LENGTH>18
+			//menu rows are written with 18 characters: with the longer line their last bytes are 0, sent as spaces
+			if(length>19 && data[0]==BhBusIDparamString){
+				for(uint8_t i=19;i<UART_BUFFER_SIZE;i++) if(tx_queue->tx_buffer[tx_queue->tail][i]==0) tx_queue->tx_buffer[tx_queue->tail][i]=0x20;
+			}
+		#endif
 		tx_queue->tail = (tx_queue->tail + 1) % QUEUE_SIZE;
 		tx_queue->count++;
 	} else {
@@ -798,7 +805,13 @@ void processUART(void) {
 		//onboardLed_blue_on();
 
 		if(currentTime-allProcessorsWakeupTime>TIMING__C1____DELAY_BEFORE_OTHER_CHIP_STATUS_REQUEST_MS){
-			if(currentTime-lastMsgSentToC2Time>TIMING__C1____C2_STATUS_REQUEST_TIMEOUT_MS){ //1010
+			//the status requests go out right after another message (a dashboard line, most of the time): the line is sent every
+			//250 ms and a message needs 120 ms, so the request takes the free half and the next line does not wait for it.
+			//With nothing else to send they go out 300 ms late at most. One request per message, never the two together.
+			uint8_t statusSlot=(currentTime-last_sent_serial_msg_time<15) && tx_queue->count==0;
+			uint8_t statusQueued=0;
+			if(currentTime-lastMsgSentToC2Time>TIMING__C1____C2_STATUS_REQUEST_TIMEOUT_MS && (statusSlot || currentTime-lastMsgSentToC2Time>TIMING__C1____C2_STATUS_REQUEST_TIMEOUT_MS+300)){ //1010
+				statusQueued=1;
 				lastMsgSentToC2Time=currentTime;
 				//get status from C2
 				//send request thu serial line
@@ -812,7 +825,7 @@ void processUART(void) {
 				addToUARTSendQueue(tmpArr1, 3); //commented for test
 				onboardLed_blue_on();
 			}
-			if(currentTime-lastMsgSentToBHTime>TIMING__C1____BH_STATUS_REQUEST_TIMEOUT_MS){ //1260
+			if(!statusQueued && currentTime-lastMsgSentToBHTime>TIMING__C1____BH_STATUS_REQUEST_TIMEOUT_MS && (statusSlot || currentTime-lastMsgSentToBHTime>TIMING__C1____BH_STATUS_REQUEST_TIMEOUT_MS+300)){ //1260
 				lastMsgSentToBHTime=currentTime;
 				//get status from BH
 				//send request thu serial line
@@ -843,10 +856,10 @@ void processUART(void) {
 		}
 	#endif
 
-    //if we are C1 baccable, we can send a message each 250msec
+    //if we are C1 baccable, we can send a message each TIMING__C1____SERIAL_TIMEOUT_REPLY_MS
 	#if defined(C1baccable)
 
-    	if(currentTime-last_sent_serial_msg_time>TIMING__C1____SERIAL_TIMEOUT_REPLY_MS){ //each 250msec send a message (so that we left the time to receiver to reply)
+    	if(currentTime-last_sent_serial_msg_time>TIMING__C1____SERIAL_TIMEOUT_REPLY_MS){ //one message per period (so that we left the time to receiver to reply)
 			last_sent_serial_msg_time=currentTime;
 			if( __HAL_UART_GET_FLAG(&huart2, UART_FLAG_TC) ){ //&& (huart2.State == HAL_UART_STATE_READY)
 				uint8_t msgDestination=tx_queue->tx_buffer[tx_queue->head][0]; //read before the message leaves the queue //uart tx storm fix 11/10/2026

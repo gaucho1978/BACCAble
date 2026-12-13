@@ -1,0 +1,5 @@
+extracted.inc
+test_screens
+test_warnings
+*.dSYM/
+test_sniffer_tx

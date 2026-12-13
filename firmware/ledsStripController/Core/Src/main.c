@@ -135,6 +135,13 @@ int main(void){
 			if(elm327_is_enabled()) cdc_process();
 		#endif
 
+		#if defined(SNIFFER_HOST_TX) //sniffer host tx - one usb packet (4 records) per iteration
+			if(snifferInUse){
+				snifferHostTick(currentTime, CAN->ESR); //status record once a second, time base of the silent bus check
+				cdc_process();
+			}
+		#endif
+
 		#if defined(ACT_AS_CANABLE) || defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
 			cdc_process(); //processa dati usb
 			//#if defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
@@ -271,6 +278,9 @@ int main(void){
 
 				#if defined(C1baccable) || defined(C2baccable) || defined(BHbaccable)
 					if(snifferInUse) snifferPushFrame(&rx_msg_header, rx_msg_data); //sniffer function 24/08/2026 - raw copy to usb, normal decoding below is untouched
+					#if defined(SNIFFER_HOST_TX)
+						if(snifferInUse) snifferHostNoteRx();
+					#endif
 				#endif
 
 				#if defined(C1baccable)
