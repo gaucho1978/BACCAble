@@ -534,10 +534,10 @@ uint32_t currentTimeMainLoopDebug; //stores current time in milliseconds, each t
 UART_HandleTypeDef huart2; // this is the serial line between baccables
 
 uint32_t currentRpmSpeed=0;	//used by C1baccable
-uint8_t currentGear=0; 		//used by C1baccable and BHbaccable
+uint8_t currentGear=0; 		//It has Different values on the busses:
 							//currentGear on BH(0x3E8) and C1(0x5A8): 	0=N, 1-9=1-9, 0xD=P,   0xE=R, 0xF=Undefined
 							//currentGear on C1(msg 0x2EF): 			0=N, 1-6 and 8-10=1-9, 0x7=R, 0xF=Undefined
-
+							//currentGear on C2(msg 0x5A9) is ShiftLeverPosition 0=No selection active or available, 1=P, 2=R, 3=N, 4=D, 5=L, 6=Autostick, 7=Plus, 8=Minus, 9=Sport, 10-14=Not used, 15=SNA
 // Storage for status and received message buffer
 CAN_RxHeaderTypeDef rx_msg_header;  //msg header
 uint8_t rx_msg_data[8] = {0,};  //msg data

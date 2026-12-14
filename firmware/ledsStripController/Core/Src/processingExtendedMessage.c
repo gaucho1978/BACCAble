@@ -108,15 +108,16 @@ void processingExtendedMessage(){
 					if (numberOfBytesToRead > 4) {
 						numberOfBytesToRead = 4;
 					}
-					uint32_t tmpVal=0; //take value of received parameter
+					uint32_t rawVal=0; //take value of received parameter (raw, unsigned)
 
 					// Costruisce il valore a partire dai byte ricevuti
 					for (size_t i = 0; i < numberOfBytesToRead; i++) {
-						tmpVal |= ((uint32_t)rx_msg_data[4+single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]].replyOffset+i]) << (8 * (numberOfBytesToRead - 1 - i));
+						rawVal |= ((uint32_t)rx_msg_data[4+single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]].replyOffset+i]) << (8 * (numberOfBytesToRead - 1 - i));
 					}
 
-					tmpVal+=single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]].replyValOffset;
-					float tmpVal2 =tmpVal * single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]].replyScale;
+					// signed arithmetic: a negative replyValOffset must not wrap around (e.g. raw<40 with offset -40 gave 429496xxxx)
+					int32_t tmpVal=(int32_t)rawVal + single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]].replyValOffset;
+					float tmpVal2 =(float)tmpVal * single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]].replyScale;
 					tmpVal2 +=single_uds_params_array[uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]].replyScaleOffset;
 
 					if(uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[currentParamElementSelection]== uds_params_array[function_is_diesel_enabled][dashboardPageIndex].udsParamId[!currentParamElementSelection]){
@@ -375,8 +376,8 @@ void processingExtendedMessage(){
 					faultsTxData[3]    = FAULTS_STATUS_MASK; // statusMask: solo guasti presenti (0x01) o confermati (0x08) //readFaults fix 05/10/2026 - era 0xFF
 					can_tx(&faultsTxHeader, faultsTxData);
 					faultsResponsePending = 0;
-				faultsTimer        = currentTime; // riavvia timeout per la risposta ReadDTC
-				faultsStateMachine = 1;
+					faultsTimer        = currentTime; // riavvia timeout per la risposta ReadDTC
+					faultsStateMachine = 1;
 				} else {
 					faultsDiscardReason = 1; // non e' la conferma di sessione 50 03
 				}

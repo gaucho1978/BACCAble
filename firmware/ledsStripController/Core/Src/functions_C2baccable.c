@@ -63,7 +63,7 @@
 				}
 			}else{ //brake released and the car is able to move again
 
-				if(0){//if we are in P, just disable PDC (now we don't know if we are in P (seems to be not available on C2 bus, so just temporary exclude this part of the code, while testing it (we need to be sure if we need this logic).
+				if(currentGear==1){//if we are in P, just disable PDC.
 					if((pdc_is_beeping == 1) && (pdc_auto_disabled == 0)) {
 						if (parkSensorsLedStatus != 1) { //led not continuous -> park sensors currently on
 							requestToTogglePDC = 1;
@@ -265,11 +265,11 @@
 		        if (pdc_send_counter == 1 && (currentTime - last_pdc_shot_time > TIMING__C2____PDC_BUTTON_PRESS_MS)) {
 		            pdc_send_counter = 0;
 		            pdcMsgData[1] = 0x00;  // release button
-				can_tx(&pdcMsgHeader, pdcMsgData);
+		            can_tx(&pdcMsgHeader, pdcMsgData);
 		            SNIFFER_DEBUG1(0x2111, pdc_auto_disabled); //park mute: button release queued //sniffer tx/debug 27/09/2026
 		            requestToTogglePDC = 0; // cleared once push and release are both done
-			}
-		}
+		        }
+		    }
 		}
 	}
 

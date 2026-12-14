@@ -724,6 +724,13 @@ void processingStandardMessage(){
 			#endif
 
 			break;
+		case 0x000005A9:
+			#if defined(C2baccable)
+				if(rx_msg_header.DLC >= 3){ //if at least 3 bytes
+					currentGear = ((rx_msg_data[1] & 0x01)<<3) | rx_msg_data[2] >> 5; //ShiftLeverPosition (lever position, not engaged gear): 0=No selection active or available, 1=P, 2=R, 3=N, 4=D, 5=L, 6=Autostick, 7=Plus, 8=Minus, 9=Sport, 10-14=Not used, 15=SNA
+				}
+			#endif
+			break;
 		case 0x000005AC:
 			#if defined(BHbaccable)
 				if(requestToPlayChime==1){  //if there is a request to play sound
