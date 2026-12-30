@@ -49,5 +49,10 @@
 	void faultsEcuEnded(uint8_t failed); //readFaults ECM 10/10/2026
 	void faultsAbsProcess(void); //readFaults ABS 10/10/2026
 	void exhaustValvesToggle(void); //exhaust valves memory 11/10/2026
+	void oilPressAlertReset(); //oil press alert 30/12/2026
+	void oilPressAlertOnPressure(); //called at each 0x4B2 //oil press alert 30/12/2026
+	uint8_t oilPressAlertIconNeeded(); //called at each 0x5AE //oil press alert 30/12/2026
+	void fourWdSetDisabled(uint8_t disable); //4wd disabler R 30/12/2026
+	void fourWdOnDNAmode(uint8_t mode); //4wd disabler R 30/12/2026
 	void exhaustValvesOnDNAmode(uint8_t mode); //exhaust valves DR 11/10/2026
 #endif /* INC_FUNCTIONS_C1BACCABLE_H_ */

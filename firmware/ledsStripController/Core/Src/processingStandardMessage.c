@@ -547,6 +547,7 @@ void processingStandardMessage(){
 					oilTemperature= ((rx_msg_data[2] & 0b00111111) << 2 | ((rx_msg_data[3] >> 6) & 0b00000011));
 					nativeMaxHoldUpdate(0); //oil pressure
 					nativeMaxHoldUpdate(5); //oil temperature
+					oilPressAlertOnPressure(); //oil press alert 30/12/2026
 				}
 			#endif
 			//engine oil level is in byte 0 from bit 7 to 3.
@@ -753,6 +754,7 @@ void processingStandardMessage(){
 				if(rx_msg_header.DLC>=6){
 					dieselEngineRegenerationMode = (rx_msg_data[5]>>2 ) & 0b00000111 ;//byte 5 bit 4-2
 					nativeMaxHoldUpdate(8); //DPF regeneration mode
+					uint8_t bitsInMessage5AE_Changed=0; //1=message changed by one or more alerts below: it is sent only once, at the end //oil press alert 30/12/2026
 
 					if(function_regeneration_alert_enabled){  //if  function was enabled in setup menu
 						if(regenerationInProgress){ //if regeneration is in progress
@@ -764,7 +766,7 @@ void processingStandardMessage(){
 									//STATUS_ECM_msg_header.DLC=rx_msg_header.DLC;
 									//can_tx(&STATUS_ECM_msg_header, STATUS_ECM_msg_data); //send msg
 									rx_msg_data[4] |= 0x04; //DPF Dirty (bit 2) set to ON
-									can_tx((CAN_TxHeaderTypeDef *)&rx_msg_header, rx_msg_data); //send msg
+									bitsInMessage5AE_Changed=1; //sent below //oil press alert 30/12/2026
 								#endif
 								onboardLed_blue_on();
 							}
@@ -790,6 +792,15 @@ void processingStandardMessage(){
 							loopsFromRegenerationEnded=0;
 						}
 					}
+
+					//oil press alert 30/12/2026 - OilPressureSts is on byte 3 bit 2 (1=low pressure). If the car has already set it there is nothing to send
+					if(oilPressAlertIconNeeded() && (rx_msg_data[3] & 0x04)==0){
+						rx_msg_data[3] |= 0x04; //OilPressureSts (bit 2) set to 1
+						bitsInMessage5AE_Changed=1;
+						onboardLed_blue_on();
+					}
+
+					if(bitsInMessage5AE_Changed) can_tx((CAN_TxHeaderTypeDef *)&rx_msg_header, rx_msg_data); //send msg, only one with all the changes
 
 				}
 			#endif

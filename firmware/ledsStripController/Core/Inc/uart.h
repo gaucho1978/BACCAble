@@ -118,6 +118,9 @@
 		void addToUART1SendQueue(const uint8_t *data, size_t length);
 		void addToUART1SendQueueDuringInterrupt(const uint8_t *data, size_t length);
 		void processUART1(void);
+		#if defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
+			void schizzaForteGatewayProcess(void); //schizzaForte gateway fix 30/12/2026
+		#endif
 	#endif
 	void processUART();
 #endif

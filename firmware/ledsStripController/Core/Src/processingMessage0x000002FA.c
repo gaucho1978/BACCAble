@@ -534,19 +534,11 @@ void processingMessage0x000002FA(){
 									break;
 								case 8: //toggle 4wd
 									if(_4wd_disabled>0){ //toggle 4dw disable
-										_4wd_disabled=0;
-										//update text
-										dashboard_main_menu_array[main_dashboardPageIndex][4]=' '; //enabled
-										dashboard_main_menu_array[main_dashboardPageIndex][5]='E';
-										dashboard_main_menu_array[main_dashboardPageIndex][6]='n';
+										fourWdSetDisabled(0); //it updates the text too //4wd disabler R 30/12/2026
 										commandsMenuEnabled=1;//enable menu commands
 									}else{
 										if(carSteadyCounter>=100){ //car is steady since at least one second
-											_4wd_disabled=4;
-											//update text
-											dashboard_main_menu_array[main_dashboardPageIndex][4]='D'; //disabled
-											dashboard_main_menu_array[main_dashboardPageIndex][5]='i';
-											dashboard_main_menu_array[main_dashboardPageIndex][6]='s';
+											fourWdSetDisabled(1); //it updates the text too //4wd disabler R 30/12/2026
 											//commandsMenuEnabled=0;//disable menu commands // 4wd constraint relax change 24/08/2026
 										}else{
 											printStopTheCar=2;//print message "stop the car"
@@ -628,7 +620,8 @@ void processingMessage0x000002FA(){
 												((uint16_t)snifferFunctionEnabled						!= readFromFlash(31))	|| //SNIFFER //sniffer function 24/08/2026
 												((uint16_t)elm327FunctionEnabled						!= readFromFlash(32))	|| //ELM327 //elm327 function 26/08/2026
 												((uint16_t)dnaMemoryFunctionEnabled						!= readFromFlash(33))	|| //DNA_MEMORY //DNA memory 18/10/2026
-												((uint16_t)function_jingle_enabled						!= readFromFlash(34))	){ //JINGLE //jingle 28/11/2026
+												((uint16_t)function_jingle_enabled						!= readFromFlash(34))	|| //JINGLE //jingle 28/11/2026
+												((uint16_t)function_oil_press_alert_enabled				!= readFromFlash(35))	){ //OIL PRESS.ALERT //oil press alert 30/12/2026
 													//sniffer function 24/08/2026 - BEGIN
 													//the only setting here with a real hardware side effect (usb re-enumeration), so unlike every
 													//other setting above it is deliberately applied here, at save&exit, rather than immediately on
@@ -718,8 +711,12 @@ void processingMessage0x000002FA(){
 											function_front_brake_forcer_master=!function_front_brake_forcer_master;
 											break;
 										case 14: //{'[',' ',']','4','W','D',' ','D','i','s','a','b','l','e','r',},
-											function_4wd_disabler_enabled=!function_4wd_disabler_enabled;
-											if(!function_4wd_disabler_enabled) show_4wd_disabled_overlay=0; // 4wd constraint relax change 24/08/2026
+											function_4wd_disabler_enabled++;
+											if(function_4wd_disabler_enabled>2) function_4wd_disabler_enabled=0; //rotative selection 0=disabled, 1=enabled, 2=enabled + drive style (D->R disables the 4wd, R->D enables it again) //4wd disabler R 30/12/2026
+											if(!function_4wd_disabler_enabled){
+												show_4wd_disabled_overlay=0; // 4wd constraint relax change 24/08/2026
+												fourWdSetDisabled(0); //function off: the 4wd is enabled again, and does not get disabled by itself when the function is selected again //4wd disabler R 30/12/2026
+											}
 
 											break;
 										case 15: //{'[',' ',']','C','l','e','a','r',' ','F','a','u','l','t','s',},
@@ -828,6 +825,11 @@ void processingMessage0x000002FA(){
 											function_jingle_enabled++;
 											if(function_jingle_enabled>JINGLE_MAX_BLIPS) function_jingle_enabled=0; //rotative selection 0=disabled, 1 to 5=number of blips
 											if(function_jingle_enabled) jingleStart(function_jingle_enabled); //play it at once (only in Neutral or P)
+											break;
+										case 33: //{'O',' ',' ','O','I','L',' ','P','R','E','S','S','.','A','L','E','R','T'} //oil press alert 30/12/2026
+											function_oil_press_alert_enabled=!function_oil_press_alert_enabled;
+											oilPressAlertReset();
+											oilPressAlertGiven=0; //just enabled: no need to wait for the 60 seconds of a previous alert
 											break;
 										default:
 											break;

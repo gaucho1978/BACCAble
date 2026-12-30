@@ -63,6 +63,7 @@
 		elm327FunctionEnabled=(uint8_t)readFromFlash(32);
 		dnaMemoryFunctionEnabled=(uint8_t)readFromFlash(33); //read again at every wake up, see dnaMemoryProcess() //DNA memory 18/10/2026
 		function_jingle_enabled=(uint8_t)readFromFlash(34); //jingle 28/11/2026
+		function_oil_press_alert_enabled=(uint8_t)readFromFlash(35); //oil press alert 30/12/2026
 		if(elm327FunctionEnabled && snifferFunctionEnabled==0) elm327Start();
 		//arise trigger to notify enabled functions to slave boards with dedicated messages,after some seconds
 		allProcessorsWakeupTime=currentTime;
@@ -323,6 +324,76 @@
 		exhaustValvesApply(reassert);
 	}
 
+	//oil press alert 30/12/2026 - BEGIN
+	//OIL PRESS.ALERT of the MAIN SETUP MENU. The native oil pressure (0x4B2, each 500msec) is compared with oilPressAlertThreshold:
+	//when it is low for OIL_PRESS_ALERT_LOW_COUNT consecutive messages, the BH board plays the same beep of the regeneration
+	//alert and OilPressureSts (0x5AE, byte 3 bit 2) is set to 1 for a few seconds. Then nothing for OIL_PRESS_ALERT_REPEAT_MS; if after that time the pressure
+	//is (still or again) low for OIL_PRESS_ALERT_LOW_COUNT consecutive messages, the alert is repeated.
+	void oilPressAlertReset(){
+		oilPressAlertLowCounter=0;
+		oilPressAlertIconMsgs=0;
+	}
+
+	//called at each 0x4B2, after oilPressure is updated
+	void oilPressAlertOnPressure(){
+		if(!function_oil_press_alert_enabled || currentRpmSpeed<OIL_PRESS_ALERT_ENGINE_ON_RPM){ //function off, or engine off (the pressure is 0)
+			oilPressAlertReset();
+			return;
+		}
+		if(oilPressure>=oilPressAlertThreshold){
+			oilPressAlertLowCounter=0;
+			return;
+		}
+		if(oilPressAlertLowCounter<OIL_PRESS_ALERT_LOW_COUNT) oilPressAlertLowCounter++; //it stops at OIL_PRESS_ALERT_LOW_COUNT
+		if(oilPressAlertLowCounter<OIL_PRESS_ALERT_LOW_COUNT) return;
+		if(oilPressAlertGiven && currentTime-oilPressAlertLastTime<OIL_PRESS_ALERT_REPEAT_MS) return; //already given less than 60 seconds ago
+
+		oilPressAlertGiven=1;
+		oilPressAlertLastTime=currentTime;
+		oilPressAlertIconMsgs=OIL_PRESS_ALERT_ICON_MSGS; //warning on the dashboard: done by the next 0x5AE messages
+		uint8_t tmpArrOil[1]={BhBusChimeRequest}; //play sound
+		addToUARTSendQueue(tmpArrOil, 1);
+		SNIFFER_DEBUG2(0x2900, oilPressure, currentRpmSpeed); //oil press alert: alert given. v1=oil pressure in tenths of bar, v2=rpm
+	}
+
+	//called at each 0x5AE. returns 1 if OilPressureSts shall be set to 1 in this message
+	uint8_t oilPressAlertIconNeeded(){
+		if(oilPressAlertIconMsgs==0) return 0;
+		oilPressAlertIconMsgs--;
+		return 1;
+	}
+	//oil press alert 30/12/2026 - END
+
+	//4wd disabler R 30/12/2026 - BEGIN
+	//Disables (1) or enables again (0) the 4wd and updates the main menu entry (page 8, "4WD  Enabled" / "4WD Disabled").
+	void fourWdSetDisabled(uint8_t disable){
+		_4wdDisableRequested=0; //whatever was waiting is overridden
+		_4wd_disabled=disable ? 4 : 0; //4 = start of the sequence sent by C1baccablePeriodicCheck
+		dashboard_main_menu_array[8][4]=disable ? 'D' : ' ';
+		dashboard_main_menu_array[8][5]=disable ? 'i' : 'E';
+		dashboard_main_menu_array[8][6]=disable ? 's' : 'n';
+	}
+
+	//Function value 2 ("4WD Disabler R"): called for every drive style message (0x384). Dynamic -> Race disables the 4wd,
+	//Race -> Dynamic enables it again. The menu command still works, until the next change. As for the menu command, the 4wd is
+	//disabled only with the car steady since at least 1 second: if the car is moving the request waits (see
+	//C1baccablePeriodicCheck) and it is dropped if Race is left or the engine is switched off.
+	void fourWdOnDNAmode(uint8_t mode){
+		if(mode!=0x00 && mode!=0x08 && mode!=0x10 && mode!=0x30) return; //unknown value: nothing changes
+		uint8_t previousMode=_4wdLastDNAmode;
+		if(mode==previousMode) return;
+		_4wdLastDNAmode=mode; //always followed, so that selecting value 2 does not react to an old change
+		_4wdDisableRequested=0; //the drive style changed: a waiting request is no more valid
+		if(function_4wd_disabler_enabled!=2) return;
+		if(previousMode==0x08 && mode==0x30){ //Dynamic -> Race
+			if(_4wd_disabled==0 && currentRpmSpeed>=400) _4wdDisableRequested=1;
+		}else if(previousMode==0x30 && mode==0x08){ //Race -> Dynamic
+			if(_4wd_disabled>0) fourWdSetDisabled(0);
+		}else return;
+		SNIFFER_DEBUG2(0x2302, ((uint32_t)previousMode<<8)|mode, ((uint32_t)_4wdDisableRequested<<8)|carSteadyCounter); //4wd: drive style change served (4WD Disabler R). v1=byte1 old, byte0 new style (0x08 D, 0x30 R), v2=byte1 1 if the disable is requested, byte0 carSteadyCounter (below 100: it waits for the car to stop)
+	}
+	//4wd disabler R 30/12/2026 - END
+
 	//DNA memory 18/10/2026 - BEGIN
 	//The drive style in use with the engine running is memorized (frozen below DNA_MEMORY_ENGINE_RUNNING_RPM, so the
 	//style the BCM may set while the engine stops is not taken). After the car slept (wake up from low consume), at the
@@ -568,7 +639,12 @@
 			snifferLastFaultsState=faultsStateMachine;
 		}
 
-		if(function_4wd_disabler_enabled==1){
+		if(_4wdDisableRequested){ //D->R with "4WD Disabler R" selected //4wd disabler R 30/12/2026
+			if(function_4wd_disabler_enabled!=2 || currentRpmSpeed<400) _4wdDisableRequested=0; //option changed or engine off: request dropped
+			else if(carSteadyCounter>=100) fourWdSetDisabled(1); //car is steady since at least one second, same condition of the menu command
+		}
+
+		if(function_4wd_disabler_enabled){ //1 or 2 //4wd disabler R 30/12/2026
 			if(_4wd_disabled>0){
 				uint8_t tempDeltaTime=0;
 				if(_4wd_disabled>1) tempDeltaTime=70;
@@ -1347,7 +1423,8 @@
 				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_front_brake_forcer_master];
 				break;
 			case 14: //{'[',' ',']','4','W','D',' ','D','i','s','a','b','l','e','r',},
-				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_4wd_disabler_enabled];
+				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[!!function_4wd_disabler_enabled]; // double ! coerces to bool
+				dashboard_setup_menu_array[setup_dashboardPageIndex][16]=(function_4wd_disabler_enabled==2) ? 'R' : ' '; //"4WD Disabler R": automatic with D->R and R->D //4wd disabler R 30/12/2026
 				break;
 			case 15: //{'[',' ',']','C','l','e','a','r',' ','F','a','u','l','t','s',},
 				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_clear_faults_enabled];
@@ -1570,6 +1647,9 @@
 				}else{
 					memset(&dashboard_setup_menu_array[setup_dashboardPageIndex][10], ' ', 6);
 				}
+				break;
+			case 33: //{'O',' ',' ','O','I','L',' ','P','R','E','S','S','.','A','L','E','R','T'} //oil press alert 30/12/2026
+				dashboard_setup_menu_array[setup_dashboardPageIndex][0]=checkbox_symbols[function_oil_press_alert_enabled];
 				break;
 			default:
 				break;
@@ -1945,7 +2025,7 @@
 
 		//it seems that stm32F072 supports only writing 2byte words
 		//write parameter
-		uint8_t paramsNumber=34; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //jingle 28/11/2026 - was 33
+		uint8_t paramsNumber=35; //elm327 function 26/08/2026 - was 31 //DNA memory 18/10/2026 - was 32 //jingle 28/11/2026 - was 33 //oil press alert 30/12/2026 - was 34
 		uint16_t params[40] = {
 		  immobilizerEnabled,
 		  function_smart_disable_start_stop_enabled,
@@ -1981,6 +2061,7 @@
 		  elm327FunctionEnabled,  //slot 32: ELM327 //elm327 function 26/08/2026
 		  dnaMemoryFunctionEnabled,  //slot 33: DNA_MEMORY //DNA memory 18/10/2026
 		  function_jingle_enabled,  //slot 34: JINGLE //jingle 28/11/2026
+		  function_oil_press_alert_enabled,  //slot 35: OIL PRESS.ALERT //oil press alert 30/12/2026
 		};
 
 		for (uint8_t i = 0; i < paramsNumber; i++) {
@@ -2260,8 +2341,8 @@
 					#endif
 				}
 				break;
-			case 11: //_4WD_DISABLER  (1=enabled 0=disabled)
-				if(tmpParam>1){
+			case 11: //_4WD_DISABLER  (2=enabled + drive style 1=enabled 0=disabled) //4wd disabler R 30/12/2026
+				if(tmpParam>2){
 					#if defined(_4WD_DISABLER)
 						return 1;
 					#else
@@ -2463,6 +2544,9 @@
 				break;
 			case 34: //JINGLE (0=disabled, 1 to 5=number of blips) //jingle 28/11/2026
 				if(tmpParam>JINGLE_MAX_BLIPS) return 0; // flash non inizializzata: default disabilitato
+				break;
+			case 35: //OIL PRESS.ALERT (1=enabled 0=disabled) //oil press alert 30/12/2026
+				if(tmpParam>1) return 0; // flash non inizializzata: default disabilitato
 				break;
 			default:
 				return 0;

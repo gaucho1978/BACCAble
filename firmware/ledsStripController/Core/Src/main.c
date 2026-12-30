@@ -137,6 +137,9 @@ int main(void){
 
 		#if defined(ACT_AS_CANABLE) || defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
 			cdc_process(); //processa dati usb
+			#if defined(C1baccable) && defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
+				schizzaForteGatewayProcess(); //bytes from schizzaForte to usb //schizzaForte gateway fix 30/12/2026
+			#endif
 			//#if defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
 			//	processUART1(); //process schizzaForte serial messages
 			//#endif

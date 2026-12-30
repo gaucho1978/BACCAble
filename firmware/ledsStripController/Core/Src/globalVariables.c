@@ -134,8 +134,8 @@ const char *FW_VERSION=_FW_VERSION;
 
 	};
 	uint8_t setup_dashboardPageIndex=0;
-	uint8_t total_pages_in_setup_dashboard_menu=33; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31 //jingle 28/11/2026 - was 32
-	uint8_t dashboard_setup_menu_array[33][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32]
+	uint8_t total_pages_in_setup_dashboard_menu=34; //elm327 function 26/08/2026 - was 30, ELM327 entry added //DNA memory 18/10/2026 - was 31 //jingle 28/11/2026 - was 32 //oil press alert 30/12/2026 - was 33
+	uint8_t dashboard_setup_menu_array[34][DASHBOARD_MESSAGE_MAX_LENGTH]={ //elm327 function 26/08/2026 - was [30], the array was full //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32] //oil press alert 30/12/2026 - was [33]
 			{'S','A','V','E','&','E','X','I','T',' ',' ',' ',' ',' ',' ',' ',' ',' '},
 			{'O',' ',' ','S','t','a','r','t','&','S','t','o','p',' ',' ',' ',' ',' '},
 			{'L','a','u','n','c','h','T','o','r','q','u','e',' ','1','0','0','N','m'},
@@ -150,7 +150,7 @@ const char *FW_VERSION=_FW_VERSION;
 			{'O',' ',' ','D','y','n','o',' ',' ',' ',' ',' ',' ',' ',' ',' ',' ',' '},
 			{'O',' ',' ','A','C','C',' ','V','i','r','t','u','a','l',' ','P','a','d'},
 			{'O',' ',' ','B','r','a','k','e','s',' ','O','v','e','r','r','i','d','e'},
-			{'O',' ',' ','4','W','D',' ','D','i','s','a','b','l','e','r',' ',' ',' '},
+			{'O',' ',' ','4','W','D',' ','D','i','s','a','b','l','e','r',' ',' ',' '}, //4wd disabler R 30/12/2026 - " R" at the end with value 2
 			{'O',' ',' ','C','l','e','a','r',' ','F','a','u','l','t','s',' ',' ',' '},
 			{'O',' ',' ','R','e','a','d',' ',' ','F','a','u','l','t','s',' ',' ',' '},
 			{'O',' ',' ','R','e','m','o','t','e',' ','S','t','a','r','t',' ',' ',' '},
@@ -169,6 +169,7 @@ const char *FW_VERSION=_FW_VERSION;
 			{'O',' ',' ','E','L','M','3','2','7',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, //elm327 function 26/08/2026 - last free slot of the array
 			{'O',' ',' ','D','N','A',' ','M','e','m','o','r','y',' ',' ',' ',' ',' ',}, //DNA memory 18/10/2026
 			{'O',' ',' ','J','i','n','g','l','e',' ',' ',' ',' ',' ',' ',' ',' ',' ',}, //jingle 28/11/2026 - "Jingle n Blip" when selected
+			{'O',' ',' ','O','I','L',' ','P','R','E','S','S','.','A','L','E','R','T',}, //oil press alert 30/12/2026
 
 		};
 
@@ -227,7 +228,7 @@ const char *FW_VERSION=_FW_VERSION;
 	uint8_t function_read_faults_enabled=1;
 
 	//_4WD_DISABLER_ENABLED
-	uint8_t function_4wd_disabler_enabled=1; //default enabled . stored in flash
+	uint8_t function_4wd_disabler_enabled=1; //0=disabled, 1=enabled (main menu only), 2="4WD Disabler R": enabled + automatic with the drive style (D->R disables the 4wd, R->D enables it again). stored in flash //4wd disabler R 30/12/2026
 	CAN_TxHeaderTypeDef driveTrainControlModuleResetMsgHeader[4]={{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=3},{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=7},{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=3},{.IDE=CAN_ID_EXT, .RTR = CAN_RTR_DATA, .ExtId=0x18DA1AF1, .DLC=3}};
 	uint8_t driveTrainControlModuleResetMsgData[4][8]= {{0x02, 0x11, 0x01,},{0x06, 0x2F, 0x2A, 0xAA, 0x03, 0x00, 0x00,},{0x02, 0x3E, 0x80,},{0x02, 0x10, 0x03,}}; //from last to first we have: diag session, tester present, IO Control - Short Term Adjustment(set front torque to 0), reset ECU. note: 0064 dovrebbe impostare il 4x4 attivo
 	uint32_t last_sent_drive_train_msg_time=0;
@@ -241,6 +242,14 @@ const char *FW_VERSION=_FW_VERSION;
 	//uint8_t STATUS_ECM_msg_data[8];
 	//CAN_TxHeaderTypeDef STATUS_ECM_msg_header={.IDE=CAN_ID_STD, .RTR = CAN_RTR_DATA, .StdId=0x5AE, .DLC=8};
 	uint8_t loopsFromRegenerationEnded=0;
+
+	//OIL PRESS.ALERT //oil press alert 30/12/2026
+	uint8_t function_oil_press_alert_enabled=0; //0=disabled, 1=enabled. saved on flash (slot 35)
+	uint8_t oilPressAlertThreshold=20; //threshold in tenths of bar, same unit of oilPressure (20 = 2.0 bar)
+	uint8_t oilPressAlertLowCounter=0; //consecutive messages with low pressure
+	uint8_t oilPressAlertIconMsgs=0; //0x5AE messages still to be changed, to show the low oil pressure warning
+	uint8_t oilPressAlertGiven=0; //1=alert given, oilPressAlertLastTime is valid
+	uint32_t oilPressAlertLastTime=0; //moment of the last alert
 
 	//SHIFT_INDICATOR_ENABLED
 	uint8_t function_shift_indicator_enabled=0; //saved in flash.
@@ -550,6 +559,8 @@ uint8_t DynoModeEnabledOnMaster=0; //status of dyno in master board. tells if dy
 uint32_t last_4wd_disabled_overlay_time = 0; // 4wd constraint relax change 24/08/2026
 uint8_t  show_4wd_disabled_overlay = 0;       // 4wd constraint relax change 24/08/2026
 #if defined(C1baccable)
+	uint8_t _4wdLastDNAmode=0xFF; //last known drive style seen by fourWdOnDNAmode(), 0xFF=none yet //4wd disabler R 30/12/2026
+	uint8_t _4wdDisableRequested=0; //1=D->R seen with the car moving: the 4wd is disabled as soon as the car is steady //4wd disabler R 30/12/2026
 	uint8_t snifferLast4wdDisabled=0;			//dyno debug 04/10/2026 - last _4wd_disabled traced by C1baccablePeriodicCheck, to emit a debug frame only on change
 	uint8_t snifferLastDynoEnabledOnMaster=0;	//dyno debug 04/10/2026 - last DynoModeEnabledOnMaster traced by C1baccablePeriodicCheck (it is written by the uart rx interrupt, where tracing is not allowed)
 #endif

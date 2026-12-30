@@ -31,6 +31,38 @@ uint8_t rxBuffer[UART_BUFFER_SIZE]; //buffer to receive the message from uart
 	SendQueue queue_instance_uart1= {0};
 	SendQueue *tx_queue_uart1 = &queue_instance_uart1;
 
+	//schizzaForte gateway fix 30/12/2026 - BEGIN
+	#if defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
+		//Bytes going from schizzaForte to usb. Written only by the uart1 interrupt, read only by the main loop: calling
+		//CDC_Transmit_FS() from the interrupt could wait forever, since the usb interrupt and SysTick can't preempt it.
+		//256 positions: the uint8_t indexes wrap by themselves.
+		static volatile uint8_t gatewayRing[256];
+		static volatile uint8_t gatewayRingHead=0;
+		static volatile uint8_t gatewayRingTail=0;
+
+		static void gatewayRingPush(uint8_t c){
+			uint8_t next=(uint8_t)(gatewayRingHead+1);
+			if(next==gatewayRingTail) return; //full: byte lost
+			gatewayRing[gatewayRingHead]=c;
+			gatewayRingHead=next;
+		}
+
+		//called by the main loop: sends to usb what was received, without waiting
+		void schizzaForteGatewayProcess(void){
+			static uint8_t chunk[TX_BUF_SIZE-1]; //less than 64 bytes: no zero length packet needed
+			uint8_t len=0;
+			if(gatewayRingHead==gatewayRingTail) return; //nothing to send
+			if(hUsbDeviceFS.pClassData==NULL) return; //usb not enumerated yet
+			if(((USBD_CDC_HandleTypeDef*)hUsbDeviceFS.pClassData)->TxState) return; //previous packet still in flight
+			while(len<sizeof(chunk) && gatewayRingTail!=gatewayRingHead){
+				chunk[len++]=gatewayRing[gatewayRingTail];
+				gatewayRingTail++;
+			}
+			CDC_Transmit_FS(chunk, len);
+		}
+	#endif
+	//schizzaForte gateway fix 30/12/2026 - END
+
 #endif
 
 uint8_t rxIndex = 0;
@@ -151,10 +183,13 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
 			}
 			// rxBufferUart1[0]
 			onboardLed_blue_on();
+			#if defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
+				uint8_t receivedByte=rxBufferUart1[0]; //schizzaForte gateway fix 30/12/2026
+			#endif
 			HAL_UART_Receive_IT(&huart1, &rxBufferUart1[0], 1); //receive one char
 
 			#if defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER) //if schizzaforte gateway is enabled
-				CDC_Transmit_FS(rxBufferUart1, (uint16_t)1);
+				gatewayRingPush(receivedByte); //sent to usb by the main loop //schizzaForte gateway fix 30/12/2026
 			#endif
 		}
 
@@ -628,6 +663,14 @@ static uint8_t uart2TransmitQueued(void){
 //uart tx storm fix 11/10/2026 - END
 
 void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart){
+	//schizzaForte gateway fix 30/12/2026 - pauseUart() discards the byte received with an error. A byte with only the noise
+	//flag is almost always correct (3-5% of the bytes, checked on the car): send it to usb too. Framing errors stay discarded.
+	#if defined(C1baccable) && defined(ACT_AS_SCHIZZAFORTE_SERIAL_CONTROLLER)
+		if(huart->Instance == USART1 && !(huart->ErrorCode & (HAL_UART_ERROR_FE | HAL_UART_ERROR_PE))){
+			if(__HAL_UART_GET_FLAG(huart, UART_FLAG_RXNE)) gatewayRingPush((uint8_t)huart->Instance->RDR);
+		}
+	#endif
+
 	//uart tx storm fix 11/10/2026 - a transmission was running: the HAL has already set State=READY, so the TXE (or TC)
 	//interrupt left enabled would fire forever. Abort it: interrupts off, and on the inter chip line the message goes
 	//back in the queue if not all of its bytes had been loaded (TXE still enabled), to be sent again at the next

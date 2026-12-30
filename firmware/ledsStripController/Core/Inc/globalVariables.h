@@ -193,7 +193,7 @@
 		extern uint8_t dashboard_main_menu_array[20][DASHBOARD_MESSAGE_MAX_LENGTH];
 		extern uint8_t setup_dashboardPageIndex;
 		extern uint8_t total_pages_in_setup_dashboard_menu;
-		extern uint8_t dashboard_setup_menu_array[33][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32]
+		extern uint8_t dashboard_setup_menu_array[34][DASHBOARD_MESSAGE_MAX_LENGTH]; //elm327 function 26/08/2026 - was [30] //DNA memory 18/10/2026 - was [31] //jingle 28/11/2026 - was [32] //oil press alert 30/12/2026 - was [33]
 
 		//extern uint8_t params_setup_dashboardPageIndex;
 		//extern uint8_t shownParamsArray[240];
@@ -257,7 +257,7 @@
 		extern uint8_t function_read_faults_enabled;
 
 		//_4WD_DISABLER_ENABLED
-		extern uint8_t function_4wd_disabler_enabled; //default enabled . stored in flash
+		extern uint8_t function_4wd_disabler_enabled; //0=disabled, 1=enabled (main menu only), 2="4WD Disabler R": enabled + automatic with the drive style (D->R disables the 4wd, R->D enables it again). stored in flash //4wd disabler R 30/12/2026
 		extern CAN_TxHeaderTypeDef driveTrainControlModuleResetMsgHeader[4];
 		extern uint8_t driveTrainControlModuleResetMsgData[4][8]; //from last to first we have: diag session, tester present, IO Control - Short Term Adjustment(set front torque to 0), reset ECU
 		extern uint32_t last_sent_drive_train_msg_time;
@@ -271,6 +271,18 @@
 		//extern uint8_t STATUS_ECM_msg_data[8];
 		//extern CAN_TxHeaderTypeDef STATUS_ECM_msg_header;
 		extern uint8_t loopsFromRegenerationEnded;
+
+		//OIL PRESS.ALERT //oil press alert 30/12/2026
+		#define OIL_PRESS_ALERT_LOW_COUNT		4		//consecutive 0x4B2 messages (one each 500msec) with low pressure needed to start the alert
+		#define OIL_PRESS_ALERT_REPEAT_MS		60000	//once given, the alert is not repeated for this time
+		#define OIL_PRESS_ALERT_ICON_MSGS		5		//number of 0x5AE messages (one per second) with OilPressureSts set to 1, to show the low oil pressure warning
+		#define OIL_PRESS_ALERT_ENGINE_ON_RPM	400		//engine off below this rpm: no check
+		extern uint8_t function_oil_press_alert_enabled; //0=disabled, 1=enabled. saved on flash (slot 35)
+		extern uint8_t oilPressAlertThreshold; //threshold in tenths of bar, same unit of oilPressure
+		extern uint8_t oilPressAlertLowCounter; //consecutive messages with low pressure
+		extern uint8_t oilPressAlertIconMsgs; //0x5AE messages still to be changed, to show the low oil pressure warning
+		extern uint8_t oilPressAlertGiven; //1=alert given, oilPressAlertLastTime is valid
+		extern uint32_t oilPressAlertLastTime; //moment of the last alert
 
 		//SHIFT_INDICATOR_ENABLED
 		extern uint8_t function_shift_indicator_enabled; //saved in flash.
@@ -588,6 +600,8 @@
 	extern uint8_t  show_4wd_disabled_overlay;       // 4wd constraint relax change 24/08/2026
 	#if defined(C1baccable)
 		extern uint8_t snifferLast4wdDisabled;			//dyno debug 04/10/2026
+		extern uint8_t _4wdLastDNAmode;				//last known drive style seen by fourWdOnDNAmode(), 0xFF=none yet //4wd disabler R 30/12/2026
+		extern uint8_t _4wdDisableRequested;			//1=D->R seen with the car moving: the 4wd is disabled as soon as the car is steady //4wd disabler R 30/12/2026
 		extern uint8_t snifferLastDynoEnabledOnMaster;	//dyno debug 04/10/2026
 	#endif
 
