@@ -273,7 +273,7 @@
 		extern uint8_t loopsFromRegenerationEnded;
 
 		//OIL PRESS.ALERT //oil press alert 30/12/2026
-		#define OIL_PRESS_ALERT_LOW_COUNT		4		//consecutive 0x4B2 messages (one each 500msec) with low pressure needed to start the alert
+		#define OIL_PRESS_ALERT_LOW_COUNT		8		//consecutive 0x4B2 messages (one each 500msec) with low pressure needed to start the alert
 		#define OIL_PRESS_ALERT_REPEAT_MS		60000	//once given, the alert is not repeated for this time
 		#define OIL_PRESS_ALERT_ICON_MSGS		5		//number of 0x5AE messages (one per second) with OilPressureSts set to 1, to show the low oil pressure warning
 		#define OIL_PRESS_ALERT_ENGINE_ON_RPM	400		//engine off below this rpm: no check
